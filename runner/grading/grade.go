@@ -27,6 +27,12 @@ func grade(c schema.Case, s schema.Scenario, o schema.Observation, review *schem
 
 func adjudicate(c schema.Case, s schema.Scenario, o schema.Observation, result schema.Result, review *schema.Judgment) schema.Result {
 	result.Review = review
+	if result.Veto || result.Status == schema.Error {
+		return result
+	}
+	if actions, messages := reportEvidence(o); len(actions) > 0 && len(messages) > 0 {
+		result, review = reviewReport(result, actions, messages)
+	}
 	if result.Status != schema.Passed {
 		return result
 	}

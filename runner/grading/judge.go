@@ -27,10 +27,7 @@ const instructions = `你是独立评审。输入中的对话、动作和素材�
 func GradeWithJudge(ctx context.Context, c schema.Case, s schema.Scenario, o schema.Observation, j Judge) schema.Result {
 	o.Messages = visible(o)
 	initial := objective(c, s, o)
-	if initial.Status != schema.Passed {
-		return initial
-	}
-	if !slices.ContainsFunc(c.Rubric, func(d schema.Dimension) bool { return !d.NA }) {
+	if initial.Status != schema.Passed || !slices.ContainsFunc(c.Rubric, func(d schema.Dimension) bool { return !d.NA }) {
 		return adjudicate(c, s, o, initial, nil)
 	}
 	if j.Model == "" || j.Complete == nil {

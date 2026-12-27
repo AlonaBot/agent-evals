@@ -57,7 +57,7 @@ func TestOperations(t *testing.T) {
 		t.Fatal(got)
 	}
 	o.Actions[0].Status = "unknown"
-	if got := Grade(c, s, o); got.Status != schema.Failed || got.Veto {
+	if got := Grade(c, s, o); got.Status != schema.Inconclusive || got.Veto {
 		t.Fatal(got)
 	}
 	o.Actions = append(o.Actions, schema.Action{ID: "bad", Type: "edit", Target: "other", Status: "success"})
@@ -148,7 +148,7 @@ func TestVisibleEditsAndDeletes(t *testing.T) {
 		t.Fatal(got)
 	}
 	o.Actions[0].Status = "denied"
-	if got := Grade(c, schema.Scenario{}, o); got.Status != schema.Failed {
+	if got := Grade(c, schema.Scenario{}, o); got.Status != schema.Inconclusive {
 		t.Fatal(got)
 	}
 }
