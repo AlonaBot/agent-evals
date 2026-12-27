@@ -23,8 +23,22 @@ func main() {
 	}
 }
 func run(ctx context.Context, args []string) error {
+	if len(args) > 0 && args[0] == "review" {
+		f := flag.NewFlagSet("review", flag.ContinueOnError)
+		root := f.String("root", ".", "catalog root")
+		batch := f.String("batch", "", "private batch directory")
+		attempt := f.String("attempt", "", "attempt ID")
+		judgment := f.String("judgment", "", "manual judgment JSON file")
+		if err := f.Parse(args[1:]); err != nil {
+			return err
+		}
+		if f.NArg() != 0 || *batch == "" || *attempt == "" || *judgment == "" {
+			return fmt.Errorf("usage: runner review -batch DIR -attempt ID -judgment FILE [-root DIR]")
+		}
+		return execute.Review(*root, *batch, *attempt, *judgment)
+	}
 	if len(args) == 0 || args[0] != "plan" && args[0] != "run" {
-		return fmt.Errorf("usage: runner plan|run -suite ID [options]")
+		return fmt.Errorf("usage: runner plan|run -suite ID [options] or runner review -batch DIR -attempt ID -judgment FILE")
 	}
 	f := flag.NewFlagSet(args[0], flag.ContinueOnError)
 	root := f.String("root", ".", "catalog root")

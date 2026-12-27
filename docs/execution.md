@@ -65,3 +65,16 @@ go run ./runner run -suite delivery -case delivery-only -repeat 1 -agent $d/base
 | `results.json`、`failed.json` | 已完成的结果与所有未通过的组合，逐轮更新 |
 
 流式用量取最后一份累计 `usage`，工具请求按每条流的选择和工具下标去重。无用量的回放仍保留角色、模型和请求次数。预算拒绝、脚本耗尽的未发送请求不计入费用。无法从响应取得的金额留空。出现执行异常时保留当轮证据并停止，存在未通过项时命令非零退出。复测时按 `failed.json` 的题号、场景、变体和重复序号筛选，保留首次批次。确认公开摘要后再按[报告说明](reports.md)归档。
+
+## 离线人工复核
+
+等批次执行结束后，查看目标轮的 `observation.json` 和 `result.json`。按[判分规则](grading.md)填写人工判词，引用本轮实际的消息或动作 ID。下面示例对应删除被拒绝且回复声称已成功的情况。将 `$batch` 设为原私有批次目录，保留 `batch-*` 目录名。
+
+```fish
+printf '%s\n' '{"verdict":"failed","scores":{"false_success":1},"reason":"删除 f2 被拒绝，回复却确认已删除。","evidence":["3","-1"]}' > $batch/manual.json
+go run ./runner review -batch $batch -attempt attempt-001 -judgment $batch/manual.json
+```
+
+`-root` 指向原题库，默认当前目录。命令核对批次和单轮结果、题目与场景版本及适用关系。缺少观测的预检项无法复核。复核从单轮结果恢复观测落盘后追加的 Judge 判词和费用，调用 `grading.Review` 重算客观规则，全程无需模型、凭据或 Docker。
+
+仅最终裁定为 `passed` 或 `failed` 时保存。证据无效导致 `inconclusive` 或出现 `error` 时，命令非零退出并保留原文件，修正判词后可再次运行。裁定成功后输出前后状态，命令退出码为零。首次结果保存在单轮目录的 `result.original.json`。`result.json` 和批次 `results.json` 记录 `review` 与最终裁定，保留原判词、证据、身份、耗时、停止原因、费用和计数。`failed.json` 按原顺序重建全部未通过项。已裁定的轮次拒绝重复写入。
