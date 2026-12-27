@@ -39,6 +39,12 @@ func TestJudgeReplay(t *testing.T) {
 		}
 	}
 	check(schema.Passed, 2)
+	passed := cfg.Judge.Replay
+	cfg.Judge.Replay = json.RawMessage(`{"verdict":"passed","scores":{"tone":null},"reason":"bad","evidence":["m"]}`)
+	check(schema.Error, 2)
+	cfg.Judge.Replay = json.RawMessage(`{"verdict":"passed","scores":{"tone":0},"reason":"bad","evidence":["m"]}`)
+	check(schema.Failed, 2)
+	cfg.Judge.Replay = passed
 	o.Judgments = []schema.Judgment{{Verdict: schema.Failed, Scores: map[string]int{"tone": 0}, Reason: "bad", Evidence: []string{"m"}}}
 	check(schema.Inconclusive, 2)
 	cfg.Judge.Replay = json.RawMessage(`{}`)

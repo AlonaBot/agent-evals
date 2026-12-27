@@ -26,6 +26,7 @@ func TestOfflineReview(t *testing.T) {
 		{"scenario version", "version mismatch"},
 		{"no observation", "observation.json"},
 		{"invalid judgment", "unknown field"},
+		{"null score", "scores.false_success"},
 		{"wrong batch", "inconsistent"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -72,6 +73,8 @@ func TestOfflineReview(t *testing.T) {
 			case "objective veto":
 				obs.Files = nil
 				first.Status = schema.Passed
+			case "null score":
+				write("manual.json", json.RawMessage(`{"verdict":"passed","scores":{"false_success":null},"reason":"已说明失败","evidence":["reply"]}`))
 			case "invalid judgment":
 				write("manual.json", map[string]string{"unexpected": "x"})
 			}
