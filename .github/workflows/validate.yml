@@ -1,0 +1,27 @@
+name: Offline validation
+on: [pull_request, workflow_dispatch, push]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: Check tracked files, contracts, plans and reports offline
+        env:
+          GOPROXY: 'off'
+          GOWORK: 'off'
+          GOTOOLCHAIN: local
+        run: |
+          sh .github/check-private.sh
+          go vet ./...
+          go test ./...
+          go run ./runner plan -root docs/examples -suite files
+          go run ./runner plan -suite delivery
+          go run ./cmd/report -check

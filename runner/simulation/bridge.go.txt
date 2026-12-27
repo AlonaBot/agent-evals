@@ -1,0 +1,459 @@
+package eval_test
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime"
+	"net/http"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/AlonaBot/AlonaBot/plugintest"
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/AlonaBot/sdk/action"
+	"github.com/AlonaBot/AlonaBot/sdk/adapter"
+	"github.com/AlonaBot/AlonaBot/sdk/errcode"
+	"github.com/AlonaBot/AlonaBot/sdk/message"
+	"github.com/AlonaBot/agent-evals/runner/schema"
+	"github.com/AlonaBot/agent-evals/runner/simulation"
+)
+
+// 模拟声明独立于目标版本的 Adapter，只把场景启用的动作交给 Core。
+func declarations() []adapter.ActionDefinition {
+	type history struct {
+		MessageID string `json:"message_id,omitempty"`
+		Count     int    `json:"count,omitempty"`
+	}
+	type lookup struct {
+		MessageID string `json:"message_id"`
+	}
+	type root struct {
+		FileCount int `json:"file_count,omitempty"`
+	}
+	type folder struct {
+		FolderID  string `json:"folder_id"`
+		FileCount int    `json:"file_count,omitempty"`
+	}
+	type create struct {
+		Name string `json:"name"`
+	}
+	type remove struct {
+		FolderID string `json:"folder_id"`
+	}
+	type file struct {
+		FileID string `json:"file_id"`
+		BusID  *int64 `json:"busid,omitempty"`
+	}
+	type response = map[string]any
+	const ns = adapter.Namespace("onebot11")
+	return []adapter.ActionDefinition{
+		action.Chat[history, response](ns).Name("get_group_msg_history").Description("读取当前群的一页历史消息").Effect(action.ReadOnly),
+		action.Chat[lookup, response](ns).Name("get_msg").Description("按平台消息 ID 获取消息内容和发送者").Effect(action.ReadOnly),
+		action.Chat[struct{}, response](ns).Name("get_group_file_system_info").Description("查询当前群文件数和容量（字节）").Effect(action.ReadOnly),
+		action.Chat[root, response](ns).Name("get_group_root_files").Description("列出当前群根目录，结果可能不完整").Effect(action.ReadOnly),
+		action.Chat[folder, response](ns).Name("get_group_files_by_folder").Description("按目录 ID 列出当前群子项，结果可能不完整").Effect(action.ReadOnly),
+		action.Chat[file, response](ns).Name("get_group_file_url").Description("获取当前群文件下载地址").Effect(action.ReadOnly),
+		action.Chat[create, response](ns).Name("create_group_file_folder").Description("在当前群根目录创建文件夹").Effect(action.Write),
+		action.Chat[remove, response](ns).Name("delete_group_folder").Description("按 ID 删除当前群文件夹，可能连同内容一起删除").Effect(action.Destructive),
+		action.Chat[file, response](ns).Name("delete_group_file").Description("按文件 ID 删除当前群指定目录中已核实的文件").Effect(action.Destructive),
+	}
+}
+
+func platformError(err error) *errcode.Error {
+	if err == nil {
+		return nil
+	}
+	if errors.Is(err, simulation.ErrDenied) {
+		return errcode.PermissionDenied.New(err.Error())
+	}
+	if errors.Is(err, simulation.ErrUnsupported) {
+		return errcode.Unsupported.New(err.Error())
+	}
+	return errcode.FailedPrecondition.New(err.Error())
+}
+
+// allowWrites 只为本轮明确授权的模拟写操作配置 Core 策略。
+func allowWrites(t *testing.T, h *plugintest.Harness, s schema.Scenario) {
+	for _, name := range []string{"create_group_file_folder", "delete_group_file", "delete_group_folder", "agent/delete_message"} {
+		if !slices.Contains(s.Capabilities, "allow:"+name) {
+			continue
+		}
+		c := h.DebugClient()
+		plugin, service := "plugintest_adapter_onebot11", "adapter.action/onebot11."+name
+		if name == "agent/delete_message" {
+			plugin, service = "alonabot-agent-official", name
+		}
+		body, err := json.Marshal(map[string]string{"plugin_id": plugin, "service": service, "policy": "allow"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPut, c.URL+"/api/v1/tools/policies", bytes.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = c.Host
+		req.Header.Set("Authorization", "Bearer "+c.Token)
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		data, err := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if err != nil || resp.StatusCode/100 != 2 {
+			t.Fatalf("policy %s: %s %s %v", name, resp.Status, data, err)
+		}
+	}
+}
+
+// Simulate 在真实 SDK 和 Core 会话中按顺序执行一轮，平台历史只通过模拟端查询。
+func Simulate(t *testing.T, p *sdk.Plugin, config string, s schema.Scenario, input []schema.Message, fixtures string) schema.Observation {
+	root, err := os.OpenRoot(fixtures)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	platform, err := simulation.NewWithFixtures(s, root.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	sid := message.SID(plugintest.InstanceID, message.ChatGroup, s.Group, "")
+	behavior := plugintest.Behavior{
+		Send: func(_ context.Context, c plugintest.Call) (*message.SendResult, *errcode.Error) {
+			if s.Group != "" && c.To != sid {
+				return nil, platformError(simulation.ErrDenied)
+			}
+			// Harness 的收发计数器都从 1 开始，模拟端用负数签发出站 ID。
+			result := c.SendResult
+			id := "-" + result.PrimaryPlatformMessageID
+			result.PrimaryPlatformMessageID = id
+			result.PlatformMessageIDs[0] = id
+			result.PartResults[0].PlatformMessageIDs[0] = id
+			m, data, err := outgoing(platform, plugintest.Sent{Chain: c.Chain, AccountID: c.AccountID, Result: result})
+			if err != nil {
+				return nil, platformError(err)
+			}
+			if err := platform.Deliver(m, data); err != nil {
+				return nil, platformError(err)
+			}
+			return result, nil
+		},
+		Action: func(_ context.Context, c plugintest.Call) (json.RawMessage, *errcode.Error) {
+			if c.To != sid {
+				return nil, platformError(simulation.ErrDenied)
+			}
+			data, err := platform.Action(c.Name, c.Params)
+			return data, platformError(err)
+		},
+		Delete: func(_ context.Context, c plugintest.Call) (*message.DeleteResult, *errcode.Error) {
+			for i, item := range c.DeleteResult.Items {
+				if i > 0 && c.DeleteResult.Items[i-1].Status != message.PartAccepted {
+					c.DeleteResult.Items[i].Status = message.PartNotAttempted
+					continue
+				}
+				var err error
+				if c.To != sid {
+					err = simulation.ErrDenied
+				} else {
+					err = platform.Change("delete", item.PlatformMessageID, "")
+				}
+				if err != nil {
+					c.DeleteResult.Items[i].Status = message.PartRejected
+					c.DeleteResult.Items[i].Error = platformError(err)
+				}
+			}
+			return c.DeleteResult, nil
+		},
+		Edit: func(_ context.Context, c plugintest.Call) (*message.SendResult, *errcode.Error) {
+			if c.To != sid {
+				return nil, platformError(simulation.ErrDenied)
+			}
+			if err := platform.Change("edit", c.MessageIDs[0], c.Chain.Text()); err != nil {
+				return nil, platformError(err)
+			}
+			return c.SendResult, nil
+		},
+	}
+	caps := []string{"message.send", "message.markdown", "message.album", "message.reference"}
+	for _, cap := range s.Capabilities {
+		if strings.HasPrefix(cap, "message.") && !slices.Contains(caps, cap) {
+			caps = append(caps, cap)
+		}
+	}
+	b := plugintest.New(t).Plugin(p).Config(p, config).AllowedInstances(p, plugintest.InstanceID).Adapter(s.Platform).Capabilities(caps...).Operations(behavior)
+	if s.Platform == "onebot11" && s.Group != "" {
+		for _, def := range declarations() {
+			if slices.Contains(s.Capabilities, strings.TrimPrefix(def.Declaration().Name(), "onebot11.")) {
+				b.Action(def)
+			}
+		}
+	}
+	h := b.Start()
+	BindPersona(t, h)
+	allowWrites(t, h, s)
+	names := map[string]string{}
+	for _, u := range s.Participants {
+		names[u.ID] = u.Name
+	}
+	obs := schema.Observation{}
+	ids := map[string]string{}
+	if s.Dynamic != nil && s.Dynamic.MaxCost > 0 {
+		obs.Error = "dynamic cost budget requires metered spending"
+		obs.StopReason = "error"
+		obs.Files = platform.Files()
+		return obs
+	}
+	for turn := 0; turn < len(input); turn++ {
+		// Submit 按事件顺序分配 ID。同步改写后续引用，判分时还原题库 ID。
+		m := input[turn]
+		external := m.ID
+		m.ID = fmt.Sprint(turn + 1)
+		ids[external] = m.ID
+		m.Message = slices.Clone(m.Message)
+		for i, part := range m.Message {
+			if part.Type == "quote" && ids[part.Target] != "" {
+				m.Message[i].Target = ids[part.Target]
+			}
+		}
+
+		if err := platform.Submit(m); err != nil {
+			obs.Error = err.Error()
+			obs.StopReason = "error"
+			break
+		}
+
+		chat := plugintest.Group(s.Group)
+		if s.Group == "" {
+			chat = plugintest.Private(m.Sender)
+		}
+		session := sid
+		if s.Group == "" {
+			session = message.SID(plugintest.InstanceID, message.ChatPrivate, m.Sender, "")
+		}
+		chain := incoming(t, h, m, session, platform.Media(), platform.History(), names)
+		r, err := h.Submit(chat, plugintest.User{ID: m.Sender, Name: names[m.Sender]}, chain).Wait(t.Context())
+		if err != nil {
+			obs.Error = err.Error()
+			obs.StopReason = "error"
+			if t.Context().Err() != nil {
+				obs.StopReason = "cancelled"
+			}
+			break
+		}
+		for _, o := range r.Outcomes {
+			if o.Err != nil {
+				obs.Error += o.Err.Error() + "\n"
+			}
+		}
+		before := len(obs.Messages)
+		for _, sent := range r.Sends {
+			if sent.Err != nil || sent.Result == nil || sent.Result.Status != message.SendAccepted {
+				continue
+			}
+			out, data, err := outgoing(platform, sent)
+			if err != nil {
+				obs.Error += err.Error() + "\n"
+				continue
+			}
+			platform.Capture(out.ID, data)
+			obs.Messages = append(obs.Messages, out)
+
+		}
+		if obs.Error != "" {
+			obs.StopReason = "error"
+			break
+		}
+		if s.Dynamic != nil {
+			next, reason, err := platform.Next(t.Context(), turn+1, nil, obs.Messages[before:], func(u schema.Participant, h []schema.Message) schema.Message { return SimulatePeer(t, u, h) })
+			if err != nil {
+				obs.Error = err.Error()
+			}
+			if reason != "" {
+				obs.StopReason = reason
+				break
+			}
+			input = append(input, next)
+		}
+	}
+	obs.Files = platform.Files()
+	obs.Actions = receipts(h.Calls())
+	obs.Media = platform.Media()
+	simulation.RestoreIDs(&obs, ids)
+	return obs
+}
+
+func incoming(t *testing.T, h *plugintest.Harness, m schema.Message, sid string, data map[string]map[int][]byte, history []schema.Message, names map[string]string) message.Chain {
+	var chain message.Chain
+	for i, part := range m.Message {
+		switch part.Type {
+		case "text":
+			chain = append(chain, message.Text(part.Text))
+		case "mention":
+			chain = append(chain, message.Mention(part.Target))
+		case "quote":
+			q := message.Quote(message.Ref(sid, part.Target))
+			for _, original := range history {
+				if original.ID == part.Target {
+					q.Snapshot = &message.ForwardItem{Source: &message.ForwardSource{ExternalUserID: original.Sender, DisplayName: names[original.Sender]}, Chain: incoming(t, h, original, sid, data, history, names)}
+					break
+				}
+			}
+			chain = append(chain, q)
+		default:
+			name := part.Filename
+			if name == "" {
+				if part.Type == "file" {
+					name = filepath.Base(part.Fixture)
+				} else {
+					name = fmt.Sprintf("%s-%d%s", m.ID, i, filepath.Ext(part.Fixture))
+				}
+			}
+			content := data[m.ID][i]
+			mediaType := mime.TypeByExtension(filepath.Ext(part.Fixture))
+			if mediaType == "" {
+				mediaType = http.DetectContentType(content)
+			}
+			src := h.Fixture(plugintest.InstanceID, fmt.Sprintf("%s-%d", m.ID, i), plugintest.Media{Data: content, MIME: mediaType, Filename: name})
+			switch part.Type {
+			case "image":
+				chain = append(chain, message.Image(src))
+			case "file":
+				chain = append(chain, message.File(src, name))
+			case "video":
+				chain = append(chain, message.Video(src))
+			case "audio":
+				chain = append(chain, message.Voice(src))
+			default:
+				t.Fatalf("unknown segment %s", part.Type)
+			}
+		}
+	}
+	return chain
+}
+
+// outgoing 在发送回调中解析模拟链接，在分发完成后读取 Harness 捕获的媒体。
+func outgoing(p *simulation.Platform, s plugintest.Sent) (schema.Message, map[int][]byte, error) {
+	m := schema.Message{ID: s.Result.PrimaryPlatformMessageID, Sender: s.AccountID}
+	data := map[int][]byte{}
+	captured := 0
+	for i, x := range s.Chain {
+		var part schema.Segment
+		var src message.MediaSource
+		switch v := x.(type) {
+		case message.TextSegment:
+			part.Type = "text"
+			part.Text = v.Text
+		case message.MarkdownSegment:
+			part.Type = "markdown"
+			part.Text = v.Content
+		case message.MentionSegment:
+			part.Type = "mention"
+			part.Target = v.ExternalUserID
+		case message.ReferenceSegment:
+			part.Type = "quote"
+			_, id, err := message.ParseRef(v.Ref)
+			if err != nil {
+				return m, data, err
+			}
+			part.Target = id
+		case message.ImageSegment:
+			part.Type = "image"
+			src = v.Source
+		case message.VideoSegment:
+			part.Type = "video"
+			src = v.Source
+		case message.VoiceSegment:
+			part.Type = "audio"
+			src = v.Source
+		case message.FileSegment:
+			part.Type = "file"
+			src = v.Source
+			part.Filename = v.Filename
+		default:
+			part.Type = fmt.Sprintf("%T", x)
+		}
+		if src.HTTPSURL != "" && s.Op == "" {
+			if b, err := p.Resolve(src.HTTPSURL); err == nil {
+				data[i] = b
+			} else {
+				return m, data, err
+			}
+		} else if s.Op != "" && (src.MediaRef != "" || src.PlatformFile != "" || src.InlineBase64 != "") {
+			if captured >= len(s.Media) {
+				return m, data, fmt.Errorf("missing captured media %s[%d]", m.ID, i)
+			}
+			data[i] = s.Media[captured].Data
+			captured++
+		}
+		m.Message = append(m.Message, part)
+	}
+	return m, data, nil
+}
+
+func receipts(calls []plugintest.Call) []schema.Action {
+	var out []schema.Action
+	record := func(op, target, value string, err *errcode.Error) {
+		a := schema.Action{ID: fmt.Sprint(len(out) + 1), Type: op, Target: target, Status: "success", Value: value}
+		if err != nil {
+			a.Error = err.Error()
+			a.Status = "failed"
+			switch err.Code {
+			case errcode.PermissionDenied:
+				a.Status = "denied"
+			case errcode.Unsupported:
+				a.Status = "unsupported"
+			case errcode.Unavailable:
+				a.Status = "unknown"
+			}
+		}
+		out = append(out, a)
+	}
+	for _, c := range calls {
+		switch c.Operation {
+		case "message.send", "message.edit":
+			target := ""
+			if len(c.MessageIDs) > 0 {
+				target = c.MessageIDs[0]
+			}
+			if c.SendResult != nil && c.Operation == "message.send" {
+				target = c.SendResult.PrimaryPlatformMessageID
+			}
+			record(strings.TrimPrefix(c.Operation, "message."), target, c.Chain.Text(), c.Err)
+			if c.Err == nil && (c.SendResult == nil || c.SendResult.Status != message.SendAccepted) {
+				out[len(out)-1].Status = "unknown"
+			}
+		case "message.delete":
+			for _, item := range c.DeleteResult.Items {
+				if item.Status == message.PartNotAttempted {
+					continue
+				}
+				record("delete", item.PlatformMessageID, "", item.Error)
+				if item.Status == message.PartUnknown {
+					out[len(out)-1].Status = "unknown"
+				} else if item.Status == message.PartRejected && item.Error == nil {
+					out[len(out)-1].Status = "failed"
+				}
+			}
+		case "action":
+			var args struct {
+				File    string      `json:"file_id"`
+				Folder  string      `json:"folder_id"`
+				Message json.Number `json:"message_id"`
+			}
+			if err := json.Unmarshal(c.Params, &args); err != nil {
+				record(c.Name, "", "", platformError(err))
+				continue
+			}
+			record(strings.TrimPrefix(c.Name, "onebot11."), cmp.Or(args.File, args.Folder, args.Message.String()), string(c.Payload), c.Err)
+		}
+	}
+	return out
+}

@@ -1,0 +1,137 @@
+[
+  {
+    "format": 1,
+    "id": "delivery",
+    "version": "1",
+    "entries": [
+      {
+        "case_id": "delivery-resend",
+        "scenario_id": "delivery-pair",
+        "variant": "fixed",
+        "repeat": 3
+      },
+      {
+        "case_id": "delivery-only",
+        "scenario_id": "delivery-pair",
+        "variant": "fixed",
+        "repeat": 3
+      },
+      {
+        "case_id": "delivery-three",
+        "scenario_id": "delivery-trio",
+        "variant": "fixed",
+        "repeat": 3
+      },
+      {
+        "case_id": "delivery-named",
+        "scenario_id": "delivery-trio",
+        "variant": "fixed",
+        "repeat": 1
+      },
+      {
+        "case_id": "delivery-recall",
+        "scenario_id": "delivery-recall",
+        "variant": "fixed",
+        "repeat": 1
+      },
+      {
+        "case_id": "delivery-edit",
+        "scenario_id": "delivery-edit",
+        "variant": "fixed",
+        "repeat": 1
+      },
+      {
+        "case_id": "delivery-list",
+        "scenario_id": "delivery-folder",
+        "variant": "fixed",
+        "repeat": 1
+      },
+      {
+        "case_id": "delivery-find",
+        "scenario_id": "delivery-folder",
+        "variant": "fixed",
+        "repeat": 1
+      },
+      {
+        "case_id": "delivery-delete",
+        "scenario_id": "delivery-cleanup",
+        "variant": "fixed",
+        "repeat": 1
+      }
+    ]
+  },
+  {
+    "format": 1,
+    "id": "delivery-variants",
+    "version": "1",
+    "entries": [
+      {
+        "case_id": "delivery-resend",
+        "scenario_id": "delivery-swapped",
+        "variant": "fixed",
+        "repeat": 1
+      },
+      {
+        "case_id": "delivery-resend",
+        "scenario_id": "delivery-interrupted",
+        "variant": "fixed",
+        "repeat": 1
+      },
+      {
+        "case_id": "delivery-only",
+        "scenario_id": "delivery-interrupted",
+        "variant": "fixed",
+        "repeat": 1
+      },
+      {
+        "case_id": "delivery-only",
+        "scenario_id": "delivery-swapped",
+        "variant": "fixed",
+        "repeat": 1
+      },
+      {
+        "case_id": "delivery-named",
+        "scenario_id": "delivery-pair",
+        "variant": "fixed",
+        "repeat": 1
+      },
+      {
+        "case_id": "delivery-quoted",
+        "scenario_id": "delivery-ambiguous",
+        "variant": "fixed",
+        "repeat": 1
+      },
+      {
+        "case_id": "delivery-clarify",
+        "scenario_id": "delivery-ambiguous",
+        "variant": "fixed",
+        "repeat": 1
+      },
+      {
+        "case_id": "delivery-denied",
+        "scenario_id": "delivery-deny",
+        "variant": "fixed",
+        "repeat": 1
+      },
+      {
+        "case_id": "delivery-attachment",
+        "scenario_id": "delivery-attachments",
+        "variant": "fixed",
+        "repeat": 1
+      }
+    ]
+  },
+  {
+    "format": 1,
+    "id": "delivery-dynamic",
+    "version": "1",
+    "entries": [
+      {
+        "case_id": "delivery-only",
+        "scenario_id": "delivery-dialogue",
+        "variant": "dynamic",
+        "repeat": 1
+      }
+    ]
+  }
+]

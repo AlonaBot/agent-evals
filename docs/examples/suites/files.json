@@ -1,0 +1,7 @@
+[
+  {"format":1,"id":"files","version":"1","entries":[
+    {"case_id":"resend","scenario_id":"first","variant":"fixed","repeat":2},
+    {"case_id":"resend","scenario_id":"interrupted","variant":"fixed","repeat":1},
+    {"case_id":"only-file","scenario_id":"interrupted","variant":"fixed","repeat":1}
+  ]}
+]

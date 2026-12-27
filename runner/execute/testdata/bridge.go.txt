@@ -1,0 +1,27 @@
+package eval_test
+
+import (
+	"github.com/AlonaBot/AlonaBot/plugintest"
+	"github.com/AlonaBot/AlonaBot/sdk"
+	"github.com/AlonaBot/agent-evals/runner/schema"
+	"testing"
+)
+
+func Simulate(t *testing.T, p *sdk.Plugin, config string, s schema.Scenario, input []schema.Message, fixtures string) schema.Observation {
+	h := plugintest.New(t).Plugin(p).Config(p, config).AllowedInstances(p, plugintest.InstanceID).Start()
+	BindPersona(t, h)
+	r := h.Text(plugintest.Private(input[0].Sender), plugintest.User{ID: input[0].Sender}, input[0].Message[0].Text)
+	for _, o := range r.Outcomes {
+		if o.Err != nil {
+			t.Fatal(o.Err)
+		}
+	}
+	if len(r.Sends) != 1 {
+		t.Fatalf("sends: %+v", r.Sends)
+	}
+	peer := SimulatePeer(t, schema.Participant{ID: "lin", Goal: "peer-goal", Actions: []string{"text"}}, input)
+	if peer.Sender != "lin" || peer.Message[0].Text != "peer reply" {
+		t.Fatal(peer)
+	}
+	return schema.Observation{Messages: []schema.Message{{ID: "out", Sender: "bot", Message: []schema.Segment{{Type: "text", Text: r.Sends[0].Text()}}}}}
+}

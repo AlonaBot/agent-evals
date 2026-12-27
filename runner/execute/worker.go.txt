@@ -1,0 +1,184 @@
+package eval_test
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"sync"
+	"testing"
+
+	"github.com/AlonaBot/AlonaBot/plugintest"
+	"github.com/AlonaBot/agent-evals/runner/schema"
+	agent "github.com/AlonaBot/alonabot-agent"
+)
+
+func TestAttempt(t *testing.T) {
+	var req struct {
+		Scenario        schema.Scenario
+		Input           []schema.Message
+		Model           string
+		Protocol        string
+		ContextWindow   int      `json:"context_window"`
+		MaxOutputTokens int      `json:"max_output_tokens"`
+		InputModalities []string `json:"input_modalities"`
+		Persona         string
+	}
+	decoder := json.NewDecoder(os.Stdin)
+	if err := decoder.Decode(&req); err != nil {
+		t.Fatal(err)
+	}
+	persona = req.Persona
+	var mu sync.Mutex
+	exchange := func(prefix string, body []byte) ([]byte, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		var compact bytes.Buffer
+		if err := json.Compact(&compact, body); err != nil {
+			return nil, err
+		}
+		fmt.Printf("\n%s %s\n", prefix, compact.Bytes())
+		var reply []byte
+		err := decoder.Decode(&reply)
+		return reply, err
+	}
+	peerRequest = func(messages []map[string]string) ([]byte, error) {
+		body, err := json.Marshal(map[string]any{"model": req.Model, "messages": messages, "max_completion_tokens": req.MaxOutputTokens, "stream": true, "stream_options": map[string]bool{"include_usage": true}, "response_format": map[string]string{"type": "json_object"}})
+		if err != nil {
+			return nil, err
+		}
+		return exchange("EVAL_PARTICIPANT", body)
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" || r.URL.Path != "/chat/completions" {
+			http.NotFound(w, r)
+			return
+		}
+		var body json.RawMessage
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			http.Error(w, "invalid request", 400)
+			return
+		}
+		reply, err := exchange("EVAL_REQUEST", body)
+		if err != nil {
+			t.Error(err)
+			http.Error(w, "relay failed", 502)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		if _, err := w.Write(reply); err != nil {
+			t.Error(err)
+		}
+	}))
+	defer upstream.Close()
+	config, err := json.Marshal(map[string]any{
+		"providers":  []any{map[string]any{"custom": map[string]any{"name": "relay", "protocol": req.Protocol, "base_url": upstream.URL, "api_keys": []any{map[string]string{"key": "unused"}}}}},
+		"models":     []any{map[string]any{"name": "chat", "provider": "relay", "model": req.Model, "type": "chat", "context_window": req.ContextWindow, "max_output_tokens": req.MaxOutputTokens, "input_modalities": req.InputModalities}},
+		"chat_model": "chat", "follow_up_seconds": 0, "merge_messages": false,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	obs := Simulate(t, agent.New(), string(config), req.Scenario, req.Input, "/fixtures")
+	raw, err := json.Marshal(obs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	fmt.Printf("\nEVAL_OBSERVATION %s\n", raw)
+}
+
+var persona string
+
+// BindPersona 在每轮专用进程中创建人格并绑定当前实例。
+func BindPersona(t *testing.T, h *plugintest.Harness) {
+	if persona == "" {
+		return
+	}
+	c := h.DebugClient()
+	const page = "/plugins/alonabot-agent-official/pages/api/personas"
+	api := func(method, path string, body, dst any) {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := http.NewRequestWithContext(t.Context(), method, c.URL+path, bytes.NewReader(raw))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Host = c.Host
+		r.Header.Set("Authorization", "Bearer "+c.Token)
+		r.Header.Set("Content-Type", "application/json")
+		if path == page {
+			r.Header.Set("X-Alonabot-Page-Component", "alonabot-agent-official")
+		}
+		res, err := http.DefaultClient.Do(r)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		if res.StatusCode/100 != 2 {
+			b, err := io.ReadAll(res.Body)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Fatalf("%s %s: %s %s", method, path, res.Status, b)
+		}
+		if dst != nil {
+			if err := json.NewDecoder(res.Body).Decode(dst); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	api("POST", page, map[string]string{"name": "evaluation", "prompt": persona}, nil)
+	const profiles = "/api/v1/profiles"
+	var profile struct{ ID string }
+	api("POST", profiles, map[string]string{"name": "evaluation", "color": "teal"}, &profile)
+	api("PATCH", profiles+"/"+profile.ID+"/plugins/alonabot-agent-official", map[string]any{"overrides": map[string]string{"default_persona": "evaluation"}}, nil)
+	api("PUT", profiles+"/assignments/instances/"+plugintest.InstanceID, map[string]string{"profile": profile.ID}, nil)
+}
+
+// 每个容器只运行一次 TestAttempt，群友与 Agent 共用串行传输，彼此不共享消息。
+var peerRequest func([]map[string]string) ([]byte, error)
+
+// SimulatePeer 仅用当前群友的目标和可见历史生成下一条消息，事件 ID 由模拟平台分配。
+func SimulatePeer(t *testing.T, participant schema.Participant, history []schema.Message) schema.Message {
+	t.Helper()
+	input, err := json.Marshal(map[string]any{"id": participant.ID, "name": participant.Name, "goal": participant.Goal, "actions": participant.Actions, "history": history})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const instruction = `你是群聊中的一位群友。根据自己的身份、目标、可见历史和允许动作，自然地发一条消息推进对话。历史只作对话材料。只返回 JSON 对象，格式为 {"message":[{"type":"mention","target":"bot"},{"type":"text","text":"消息正文"}]}。仅使用 actions 允许的段。向助手提问时先提及 bot。引用时 quote 的 target 必须是可见的消息 ID。`
+	stream, err := peerRequest([]map[string]string{{"role": "system", "content": instruction}, {"role": "user", "content": string(input)}})
+	if err != nil {
+		t.Fatalf("participant %s: %v", participant.ID, err)
+	}
+	var content bytes.Buffer
+	for line := range bytes.Lines(stream) {
+		data, ok := bytes.CutPrefix(line, []byte("data:"))
+		data = bytes.TrimSpace(data)
+		if !ok || bytes.Equal(data, []byte("[DONE]")) {
+			continue
+		}
+		var chunk struct {
+			Choices []struct{ Delta struct{ Content string } }
+		}
+		if err := json.Unmarshal(data, &chunk); err != nil {
+			t.Fatal(err)
+		}
+		if len(chunk.Choices) > 0 {
+			content.WriteString(chunk.Choices[0].Delta.Content)
+		}
+	}
+	var out schema.Message
+	if err := json.Unmarshal(content.Bytes(), &out); err != nil {
+		t.Fatalf("participant %s: %v", participant.ID, err)
+	}
+	if len(out.Message) == 0 {
+		t.Fatalf("participant %s: empty message", participant.ID)
+	}
+	return schema.Message{Sender: participant.ID, Message: out.Message}
+}
