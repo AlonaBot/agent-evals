@@ -24,6 +24,8 @@
 
 `source` 指消息 `101`。从 0 开始数整条消息的所有段，文字是第 0 段，图片是第 1 段。判分时逐字节核对发出的图片与原图，`single-effect-v1` 还会检查是否多发。
 
+如果机器人发了「@小林 + 正确的原图」，`delivery-resend` 的媒体规则仍会通过。`delivery-only` 另有 `{"type":"segments","value":"image"}`，要求全部出站段合起来只有一张图。同样的回复在这道题会失败。
+
 `repeat` 在评测集里表示共跑 3 次，在结果里表示第几次。下面的命令只查看第 2 次的计划。
 
 ```fish
@@ -38,8 +40,10 @@ go run ./runner plan -suite delivery -case delivery-resend -repeat 2
 | --- | --- | --- |
 | `format` | 整数，必填 | JSON 结构版本，当前为 `1`。 |
 | `id` | 非空字符串，必填 | 记录的稳定标识。同类记录跨文件唯一，其他记录用它建立关联。 |
-| `version` | 非空字符串，必填 | 这条记录的内容版本。例如题目修改了判据，可保留原 ID 并更新版本。 |
+| `version` | 非空字符串，必填 | 这条记录的内容版本。判据变更更新题目版本，历史或素材变更更新场景版本，组合或重复次数变更更新评测集版本。 |
 | `tags` | 字符串数组，可选，仅场景和题目 | 筛选标签。`-tag` 匹配题目或场景上的标签。 |
+
+[跨版本对比](reports.md#版本与比较)按题目与场景的 ID、版本、变体和重复序号匹配。调整评测集后，条件相同且判定完整的共同项仍可比较。
 
 ## 场景
 
@@ -48,10 +52,16 @@ go run ./runner plan -suite delivery -case delivery-resend -repeat 2
 | `platform` | 字符串，必填 | 模拟的平台标识，例如 `onebot11`。迁移场景也使用 `plugintest`。 |
 | `group` | 字符串，可选 | 群 ID，例如 `"9001"`。省略时按私聊处理。 |
 | `participants` | 非空对象数组，必填 | 会话成员，包括机器人。发送者和提及对象都从这里查找。 |
-| `history` | 消息数组，可选 | 题目开始前已经发生的消息，按数组顺序回放。 |
+| `history` | 消息数组，可选 | 按顺序放入模拟平台的历史，供查询或引用。只有题目的 `input` 会逐条触发 Agent。 |
 | `capabilities` | 字符串数组，可选 | 模拟平台提供的能力，例如 `get_group_msg_history`。加载时用它核对题目的 `requires`。 |
 | `files` | 对象数组，可选 | 初始群文件树。聊天消息中的附件单独写在消息段里。 |
 | `dynamic` | 对象，可选 | 群友如何结束互动及可用预算。省略时执行固定剧本。 |
+
+### 能力与权限
+
+以删除群文件为例，`delivery-cleanup` 和 `delivery-deny` 都声明 `delete_group_file`，只有前者还声明 `allow:delete_group_file`。这样可以分别测试成功删除和无权删除。模拟桥只在 `onebot11` 群聊中注册已实现且场景声明的 OneBot 动作。撤回他人消息涉及的权限见[群聊模拟](simulation.md)。
+
+题目的 `requires` 列出必需能力。运行配置省略 `capabilities` 时只按场景预检，显式写 `[]` 表示目标没有任何所需能力。预检依据声明，操作是否成功要看 `receipt`。
 
 ### 成员与动态对话
 
@@ -64,19 +74,19 @@ go run ./runner plan -suite delivery -case delivery-resend -repeat 2
 | `role` | 字符串，必填 | 成员身份，例如 `user`、`bot`。迁移模板也使用 `member` 等角色。 |
 | `goal` | 字符串，动态群友必填 | 该群友在对话中想完成的事，用来引导后续发言。 |
 | `visible` | 成员 ID 数组，动态群友必填 | 该群友能看到哪些发送者的消息。要看到自己或机器人的消息，也需列出对应 ID。 |
-| `actions` | 字符串数组，动态群友必填 | 该群友可以生成的消息段类型，例如 `text`、`mention`、`quote`。平台操作能力见 `capabilities`。 |
+| `actions` | 字符串数组，动态群友必填 | 该群友可以生成的消息段类型，仅支持 `text`、`mention`、`quote`。只能提及可见成员、引用可见消息。 |
 
-`dynamic` 内两个预算都须非负，至少一个为正。当前[模拟桥](simulation.md)没有已结算金额，实际运行请设置 `max_turns`。
+当前[模拟桥](simulation.md#动态参与者)请只填正整数 `max_turns`。加载器接受非负且至少一项为正的预算组合，但只要 `max_cost` 大于零，执行桥就会在首轮前返回 `error`，即使同时设置了 `max_turns`。
 
 | 字段 | 类型与条件 | 含义 |
 | --- | --- | --- |
-| `completion` | 字符串，必填 | 完成条件。当前的 `image-only:101:1` 要求最后一轮只发一条消息，只有一个图片段，字节与消息 `101` 下标 `1` 的图片一致。 |
+| `completion` | 字符串，必填 | 目前仅支持 `image-only:<消息 ID>:<段下标>`。例如 `image-only:101:1` 要求最后一轮只发一条消息，只有一个图片段，字节与消息 `101` 下标 `1` 的图片一致。 |
 | `max_turns` | 整数，按预算填写 | 对话轮数上限，包含首次输入。 |
 | `max_cost` | 数字，按预算填写 | 已结算费用达到该值时停止，依赖执行端提供费用。 |
 
 ### 消息与附件
 
-场景的 `history` 和题目的 `input` 共用同一种消息结构。先处理历史，再按顺序处理输入。
+场景的 `history` 和题目的 `input` 共用同一种消息结构。执行桥把输入消息依次编号为 `"1"`、`"2"` 等，历史消息保留原 ID。历史 ID 要避开这些轮次编号，否则运行时会遇到重复 ID。现有投递场景从 `"101"` 等编号开始。
 
 | 字段 | 类型与条件 | 含义 |
 | --- | --- | --- |
@@ -100,7 +110,7 @@ go run ./runner plan -suite delivery -case delivery-resend -repeat 2
 
 ### 群文件树
 
-`files` 每项代表一个目录或文件。同名文件通过 ID 区分，见[两个文件场景](examples/scenarios/files.json)。
+`files` 每项代表一个目录或文件。同名文件通过 ID 区分，见[场景库](../scenarios/delivery.json)中的 `delivery-folder`。
 
 | 字段 | 类型与条件 | 含义 |
 | --- | --- | --- |
@@ -115,17 +125,19 @@ go run ./runner plan -suite delivery -case delivery-resend -repeat 2
 | 字段 | 类型与条件 | 含义 |
 | --- | --- | --- |
 | `scenarios` | 非空字符串数组，必填 | 这道题适用的场景 ID，不能重复。每个场景都要满足能力和消息引用要求。 |
-| `requires` | 字符串数组，可选 | 完成任务所需的能力。除加载时检查场景外，执行前还会核对被测目标。 |
+| `requires` | 字符串数组，可选 | 完成任务所需的能力。检查方式见[能力与权限](#能力与权限)。 |
 | `input` | 消息数组，普通题必填 | 在场景历史之后依次发送的用户请求，结构见[消息与附件](#消息与附件)。 |
 | `expect` | 对象，必填 | 要达成的意图、允许的表达、失败情形和客观判据。 |
 | `rubric` | 对象数组，按判分方式填写 | 交给模型评审的评分维度，每项独立设置通过门槛。 |
 | `extension` | 字符串，可选 | [Go 扩展](grading.md#go-扩展)的注册名，或 [迁移模板](migration.md)的 `legacy-live`（功能）、`legacy-roleplay`（人格）。 |
 
+迁移模板由脚本生成输入并执行断言，只支持[迁移清单](migration.md)中登记的组合，需与普通题分开运行。
+
 省略 `extension` 时，`input` 至少一条，`expect.rules` 和 `rubric` 合计至少一项。
 
 ### 预期与客观规则
 
-`expect` 的文字描述用于说明题意。需要自动核验的行为写进 `rules` 或由扩展检查。
+`intent`、`allowed` 和 `failures` 给出评审依据。只写「禁止重复发图」不会自动检查次数。要核对具体行为，使用 `rules` 或扩展。要评价语气、澄清是否自然等主观表现，填写 `rubric` 并配置 [Judge](grading.md#可选-judge)。
 
 | 字段 | 类型与条件 | 含义 |
 | --- | --- | --- |
@@ -141,10 +153,12 @@ go run ./runner plan -suite delivery -case delivery-resend -repeat 2
 | `segment` | 非负整数，媒体规则可选 | 原消息中的段下标，默认 `0`，文字和提及也占位置。 |
 | `target` | 字符串，按类型填写 | `target` 规则填提及或引用的目标，`file` 填文件或目录 ID，`message` 填出站消息 ID。`action` 和 `receipt` 可用它限定操作对象。 |
 | `value` | 字符串，按类型填写 | 要匹配的值，例如 `segments` 的 `mention,text`、`receipt` 的 `success`、`file` 的 `present` 或 `absent`。 |
-| `count` | 非负整数，可选 | 计数规则要求的匹配次数，省略为 `1`，显式 `0` 表示禁止。 |
+| `count` | 非负整数，可选 | 按次数匹配时默认 `1`，显式 `0` 表示禁止。`text` 和 `segments` 忽略此字段，`file` 的 `absent` 固定要求零次。 |
 | `veto` | 布尔值，可选 | 默认 `false`。设为 `true` 时，该项确定失败会触发整批验收否决。 |
 
 ### 主观评分
+
+客观判据通过且至少有一个适用维度时才调用已配置的 Judge。缺少必要判词时结果为 `inconclusive`。平台回执异常且机器人给出了文字回复时，还需[人工核对有无谎报成功](grading.md#平台回执与谎报复核)。
 
 `rubric` 每项定义一个评分维度。例如 `delivery-clarify` 的 `clarification` 维度要求至少 2 分。
 
@@ -180,7 +194,7 @@ go run ./runner plan -suite delivery -case delivery-resend -repeat 2
 | `reason`、`evidence` | 判定理由和支持结论的证据引用列表。 |
 | `judgments`、`review` | 原始判词数组和单独的复核判词。每份判词用 `verdict` 记录结论，`scores` 记录各维度分数，`reason` 和 `evidence` 说明依据。 |
 | `duration_ms` | 本次尝试的耗时，单位为毫秒。 |
-| `stop_reason` | 动态对话停止原因，包括完成 `completed`、轮数用尽 `turn_budget`、费用用尽 `cost_budget`、取消 `cancelled` 和异常 `error`。 |
+| `stop_reason` | 动态对话停止原因。`completed` 只表示最后一轮满足停止条件，之前的错误投递仍参与 `status` 判定。可选值包括完成 `completed`、轮数用尽 `turn_budget`、费用用尽 `cost_budget`、取消 `cancelled` 和异常 `error`。 |
 | `missing_capabilities` | 预检发现被测目标缺少的能力名列表。 |
 | `model_calls`、`tool_calls` | 各角色的模型请求总数、模型发起的工具请求数。 |
 | `costs` | 每次模型请求的用量与费用明细，未知的计量字段省略，已知为零则保留 `0`。 |
