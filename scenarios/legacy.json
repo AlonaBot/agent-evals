@@ -1,0 +1,6 @@
+[
+  {"format": 1, "version": "1", "id": "legacy-private", "platform": "plugintest", "participants": [{"id": "lin", "name": "小林", "role": "member"}]},
+  {"format": 1, "version": "1", "id": "legacy-mixed", "platform": "plugintest", "participants": [{"id": "lin", "name": "小林", "role": "member"}, {"id": "zhou", "name": "小周", "role": "member"}], "group": "g1"},
+  {"format": 1, "version": "1", "id": "legacy-group", "platform": "plugintest", "participants": [{"id": "lin", "name": "小林", "role": "member"}, {"id": "zhou", "name": "小周", "role": "member"}], "group": "g1"},
+  {"format": 1, "version": "1", "id": "legacy-admin", "platform": "plugintest", "participants": [{"id": "owner", "name": "管理员", "role": "admin"}]}
+]

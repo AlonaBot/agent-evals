@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: private-eval-files
+        name: Check private eval files
+        language: system
+        entry: sh .github/check-private.sh
+        pass_filenames: false
+        always_run: true

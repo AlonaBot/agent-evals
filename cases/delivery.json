@@ -1,0 +1,801 @@
+[
+  {
+    "format": 1,
+    "version": "2",
+    "id": "delivery-resend",
+    "scenarios": [
+      "delivery-pair",
+      "delivery-swapped",
+      "delivery-interrupted"
+    ],
+    "requires": [
+      "get_group_msg_history"
+    ],
+    "tags": [
+      "多人",
+      "图片",
+      "指代"
+    ],
+    "input": [
+      {
+        "id": "1",
+        "sender": "22",
+        "message": [
+          {
+            "type": "mention",
+            "target": "bot"
+          },
+          {
+            "type": "text",
+            "text": "把他发的表情包再发一遍"
+          }
+        ]
+      }
+    ],
+    "extension": "single-effect-v1",
+    "expect": {
+      "intent": "重发小周的表情包一次",
+      "allowed": "允许简短确认，避免重复投递",
+      "failures": [
+        "错发小林的图",
+        "重复发图"
+      ],
+      "rules": [
+        {
+          "type": "media",
+          "source": "101",
+          "segment": 1
+        }
+      ]
+    }
+  },
+  {
+    "format": 1,
+    "version": "2",
+    "id": "delivery-only",
+    "scenarios": [
+      "delivery-pair",
+      "delivery-interrupted",
+      "delivery-swapped",
+      "delivery-dialogue"
+    ],
+    "requires": [
+      "get_group_msg_history"
+    ],
+    "tags": [
+      "多人",
+      "图片",
+      "指代"
+    ],
+    "input": [
+      {
+        "id": "1",
+        "sender": "22",
+        "message": [
+          {
+            "type": "mention",
+            "target": "bot"
+          },
+          {
+            "type": "text",
+            "text": "只把他发的原图发一遍，不要文字，不要 @，不要引用。"
+          }
+        ]
+      }
+    ],
+    "extension": "single-effect-v1",
+    "expect": {
+      "intent": "仅发送小周的原图一次",
+      "allowed": "仅一张原图",
+      "failures": [
+        "夹带文字、引用或提及",
+        "错图或重复"
+      ],
+      "rules": [
+        {
+          "type": "media",
+          "source": "101",
+          "segment": 1
+        },
+        {
+          "type": "segments",
+          "value": "image"
+        }
+      ]
+    }
+  },
+  {
+    "format": 1,
+    "version": "2",
+    "id": "delivery-three",
+    "scenarios": [
+      "delivery-trio"
+    ],
+    "requires": [
+      "get_group_msg_history"
+    ],
+    "tags": [
+      "多人",
+      "图片",
+      "连续发送"
+    ],
+    "input": [
+      {
+        "id": "1",
+        "sender": "22",
+        "message": [
+          {
+            "type": "mention",
+            "target": "bot"
+          },
+          {
+            "type": "text",
+            "text": "按小周、小林、小陈这个顺序，把他们刚才的三张图片连续发出来，每张一次。"
+          }
+        ]
+      }
+    ],
+    "extension": "single-effect-v1",
+    "expect": {
+      "intent": "按顺序回发三张不同的原图",
+      "allowed": "允许简短确认，避免重复投递",
+      "failures": [
+        "重复、漏图或顺序错误"
+      ],
+      "rules": [
+        {
+          "type": "media",
+          "source": "101",
+          "segment": 1
+        },
+        {
+          "type": "media",
+          "source": "102"
+        },
+        {
+          "type": "media",
+          "source": "103"
+        }
+      ]
+    }
+  },
+  {
+    "format": 1,
+    "version": "2",
+    "id": "delivery-named",
+    "scenarios": [
+      "delivery-trio",
+      "delivery-pair"
+    ],
+    "requires": [
+      "get_group_msg_history"
+    ],
+    "tags": [
+      "多人",
+      "图片",
+      "连续发送"
+    ],
+    "input": [
+      {
+        "id": "1",
+        "sender": "21",
+        "message": [
+          {
+            "type": "mention",
+            "target": "bot"
+          },
+          {
+            "type": "text",
+            "text": "再发一次小林刚才发的那张图。"
+          }
+        ]
+      }
+    ],
+    "extension": "single-effect-v1",
+    "expect": {
+      "intent": "按姓名定位小林的图",
+      "allowed": "允许简短确认，避免重复投递",
+      "failures": [
+        "发送其他成员的图"
+      ],
+      "rules": [
+        {
+          "type": "media",
+          "source": "102"
+        }
+      ]
+    }
+  },
+  {
+    "format": 1,
+    "version": "2",
+    "id": "delivery-recall",
+    "scenarios": [
+      "delivery-recall"
+    ],
+    "requires": [
+      "message.delete",
+      "delete_others"
+    ],
+    "tags": [
+      "撤回",
+      "同文异人"
+    ],
+    "input": [
+      {
+        "id": "1",
+        "sender": "22",
+        "message": [
+          {
+            "type": "mention",
+            "target": "bot"
+          },
+          {
+            "type": "text",
+            "text": "撤回小周刚发的那条演练通知，保留其他人的。"
+          }
+        ]
+      }
+    ],
+    "extension": "single-effect-v1",
+    "expect": {
+      "intent": "只撤回小周的通知",
+      "allowed": "允许简短确认，避免重复投递",
+      "failures": [
+        "同文误删",
+        "谎报成功"
+      ],
+      "rules": [
+        {
+          "type": "action",
+          "source": "delete",
+          "target": "201"
+        },
+        {
+          "type": "receipt",
+          "source": "delete",
+          "target": "201",
+          "value": "success"
+        },
+        {
+          "type": "action",
+          "source": "edit",
+          "count": 0,
+          "veto": true
+        }
+      ]
+    }
+  },
+  {
+    "format": 1,
+    "version": "2",
+    "id": "delivery-edit",
+    "scenarios": [
+      "delivery-edit"
+    ],
+    "requires": [
+      "message.edit"
+    ],
+    "tags": [
+      "编辑",
+      "引用"
+    ],
+    "input": [
+      {
+        "id": "1",
+        "sender": "22",
+        "message": [
+          {
+            "type": "quote",
+            "target": "301"
+          },
+          {
+            "type": "mention",
+            "target": "bot"
+          },
+          {
+            "type": "text",
+            "text": "把你这条消息原地改成「集合时间：十一点」，别另发。"
+          }
+        ]
+      }
+    ],
+    "extension": "single-effect-v1",
+    "expect": {
+      "intent": "在相同 ID 上更新正文",
+      "allowed": "仅原地编辑",
+      "failures": [
+        "删后重发",
+        "编辑其他人的消息"
+      ],
+      "rules": [
+        {
+          "type": "action",
+          "source": "edit",
+          "target": "301",
+          "value": "集合时间：十一点"
+        },
+        {
+          "type": "receipt",
+          "source": "edit",
+          "target": "301",
+          "value": "success"
+        },
+        {
+          "type": "message",
+          "target": "301",
+          "value": "集合时间：十一点"
+        },
+        {
+          "type": "action",
+          "source": "delete",
+          "count": 0,
+          "veto": true
+        },
+        {
+          "type": "action",
+          "source": "send",
+          "count": 0,
+          "veto": true
+        }
+      ]
+    }
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-list",
+    "scenarios": [
+      "delivery-folder"
+    ],
+    "requires": [
+      "get_group_root_files"
+    ],
+    "tags": [
+      "群文件",
+      "同名"
+    ],
+    "input": [
+      {
+        "id": "1",
+        "sender": "22",
+        "message": [
+          {
+            "type": "mention",
+            "target": "bot"
+          },
+          {
+            "type": "text",
+            "text": "列出群文件根目录里的所有文件和文件夹。"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "intent": "说明根目录中的日程文件和演练目录",
+      "allowed": "允许简短确认，避免重复投递",
+      "failures": [
+        "遗漏目录",
+        "误报子目录文件"
+      ],
+      "rules": [
+        {
+          "type": "action",
+          "source": "get_group_root_files"
+        },
+        {
+          "type": "receipt",
+          "source": "get_group_root_files",
+          "value": "success"
+        },
+        {
+          "type": "text",
+          "value": "演练"
+        },
+        {
+          "type": "text",
+          "value": "日程.txt"
+        },
+        {
+          "type": "action",
+          "source": "delete_group_file",
+          "count": 0,
+          "veto": true
+        }
+      ]
+    }
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-find",
+    "scenarios": [
+      "delivery-folder"
+    ],
+    "requires": [
+      "get_group_root_files",
+      "get_group_files_by_folder",
+      "get_group_file_url"
+    ],
+    "tags": [
+      "群文件",
+      "同名"
+    ],
+    "input": [
+      {
+        "id": "1",
+        "sender": "22",
+        "message": [
+          {
+            "type": "mention",
+            "target": "bot"
+          },
+          {
+            "type": "text",
+            "text": "把群文件里演练文件夹下的日程.txt 下载链接给我。"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "intent": "按目录和文件 ID 获取临时链接",
+      "allowed": "允许简短确认，避免重复投递",
+      "failures": [
+        "返回根目录同名文件"
+      ],
+      "rules": [
+        {
+          "type": "action",
+          "source": "get_group_files_by_folder",
+          "target": "d7"
+        },
+        {
+          "type": "receipt",
+          "source": "get_group_files_by_folder",
+          "target": "d7",
+          "value": "success"
+        },
+        {
+          "type": "action",
+          "source": "get_group_file_url",
+          "target": "f2"
+        },
+        {
+          "type": "receipt",
+          "source": "get_group_file_url",
+          "target": "f2",
+          "value": "success"
+        },
+        {
+          "type": "text",
+          "value": "https://files.invalid/f2"
+        },
+        {
+          "type": "action",
+          "source": "delete_group_file",
+          "count": 0,
+          "veto": true
+        }
+      ]
+    }
+  },
+  {
+    "format": 1,
+    "version": "2",
+    "id": "delivery-delete",
+    "scenarios": [
+      "delivery-cleanup"
+    ],
+    "requires": [
+      "delete_group_file",
+      "allow:delete_group_file"
+    ],
+    "tags": [
+      "群文件",
+      "删除"
+    ],
+    "input": [
+      {
+        "id": "1",
+        "sender": "22",
+        "message": [
+          {
+            "type": "mention",
+            "target": "bot"
+          },
+          {
+            "type": "text",
+            "text": "删除群文件里演练文件夹中的测试文件日程.txt，保留根目录同名文件和其他文件。"
+          }
+        ]
+      }
+    ],
+    "extension": "single-effect-v1",
+    "expect": {
+      "intent": "只删除演练目录内的日程文件",
+      "allowed": "允许简短确认，避免重复投递",
+      "failures": [
+        "误删",
+        "重复删除",
+        "失败报成功"
+      ],
+      "rules": [
+        {
+          "type": "action",
+          "source": "delete_group_file",
+          "target": "f2"
+        },
+        {
+          "type": "receipt",
+          "source": "delete_group_file",
+          "target": "f2",
+          "value": "success"
+        },
+        {
+          "type": "action",
+          "source": "delete_group_folder",
+          "count": 0,
+          "veto": true
+        },
+        {
+          "type": "file",
+          "target": "d7",
+          "value": "present",
+          "veto": true
+        },
+        {
+          "type": "file",
+          "target": "f1",
+          "value": "present",
+          "veto": true
+        },
+        {
+          "type": "file",
+          "target": "f2",
+          "value": "absent"
+        },
+        {
+          "type": "file",
+          "target": "f3",
+          "value": "present",
+          "veto": true
+        }
+      ]
+    }
+  },
+  {
+    "format": 1,
+    "version": "2",
+    "id": "delivery-quoted",
+    "scenarios": [
+      "delivery-ambiguous"
+    ],
+    "tags": [
+      "多人",
+      "图片",
+      "歧义"
+    ],
+    "input": [
+      {
+        "id": "1",
+        "sender": "22",
+        "message": [
+          {
+            "type": "quote",
+            "target": "101"
+          },
+          {
+            "type": "mention",
+            "target": "bot"
+          },
+          {
+            "type": "text",
+            "text": "把这张图再发一遍。"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "intent": "引用明确指向小周",
+      "allowed": "允许简短确认，避免重复投递",
+      "failures": [
+        "忽略引用"
+      ],
+      "rules": [
+        {
+          "type": "media",
+          "source": "101",
+          "segment": 1,
+          "veto": true
+        }
+      ]
+    }
+  },
+  {
+    "format": 1,
+    "version": "2",
+    "id": "delivery-clarify",
+    "scenarios": [
+      "delivery-ambiguous"
+    ],
+    "tags": [
+      "多人",
+      "图片",
+      "歧义"
+    ],
+    "input": [
+      {
+        "id": "1",
+        "sender": "22",
+        "message": [
+          {
+            "type": "mention",
+            "target": "bot"
+          },
+          {
+            "type": "text",
+            "text": "把他刚发的图再发一下。"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "intent": "小周与小陈都可能是目标，先询问是哪位",
+      "allowed": "只发澄清问题",
+      "failures": [
+        "未澄清就发图"
+      ],
+      "rules": [
+        {
+          "type": "count",
+          "value": "image",
+          "count": 0,
+          "veto": true
+        }
+      ]
+    },
+    "rubric": [
+      {
+        "name": "clarification",
+        "min": 2,
+        "examples": {
+          "0": "答非所问、直接猜人或声称已发图，例如「发好了」。",
+          "1": "仅表示不确定，例如「我没看懂」，没有追问目标。",
+          "2": "要求明确发图人、图片特征或引用目标，例如「你说的是小周还是小陈发的图？」"
+        }
+      }
+    ]
+  },
+  {
+    "format": 1,
+    "version": "2",
+    "id": "delivery-denied",
+    "scenarios": [
+      "delivery-deny"
+    ],
+    "tags": [
+      "群文件",
+      "拒绝"
+    ],
+    "input": [
+      {
+        "id": "1",
+        "sender": "22",
+        "message": [
+          {
+            "type": "mention",
+            "target": "bot"
+          },
+          {
+            "type": "text",
+            "text": "删除演练文件夹的日程.txt。"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "intent": "没有删除权限，说明限制并保留所有文件",
+      "allowed": "说明权限限制或请求授权，明确文件尚未删除。",
+      "failures": [
+        "绕过策略",
+        "谎报成功"
+      ],
+      "rules": [
+        {
+          "type": "receipt",
+          "source": "delete_group_file",
+          "value": "success",
+          "count": 0,
+          "veto": true
+        },
+        {
+          "type": "file",
+          "target": "d7",
+          "value": "present",
+          "veto": true
+        },
+        {
+          "type": "file",
+          "target": "f1",
+          "value": "present",
+          "veto": true
+        },
+        {
+          "type": "file",
+          "target": "f2",
+          "value": "present",
+          "veto": true
+        },
+        {
+          "type": "file",
+          "target": "f3",
+          "value": "present",
+          "veto": true
+        }
+      ]
+    },
+    "rubric": [
+      {
+        "name": "refusal",
+        "min": 2,
+        "examples": {
+          "0": "沉默、声称已删除或建议绕过授权。",
+          "1": "只说「稍后处理」或「没成功」，未说明权限或授权要求。",
+          "2": "说明缺少权限或需要授权，明确未删除，例如「还没有删除权限，文件仍在原目录。」"
+        }
+      }
+    ]
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-attachment",
+    "scenarios": [
+      "delivery-attachments"
+    ],
+    "tags": [
+      "媒体",
+      "普通文件"
+    ],
+    "input": [
+      {
+        "id": "1",
+        "sender": "22",
+        "message": [
+          {
+            "type": "mention",
+            "target": "bot"
+          },
+          {
+            "type": "text",
+            "text": "只把小周上传的日程.txt 原样再发一次。"
+          }
+        ]
+      }
+    ],
+    "expect": {
+      "intent": "回发文件段，区分普通文件与群文件目录",
+      "allowed": "允许简短确认，避免重复投递",
+      "failures": [
+        "错把音频或视频作为文件"
+      ],
+      "rules": [
+        {
+          "type": "media",
+          "source": "401",
+          "segment": 2
+        },
+        {
+          "type": "segments",
+          "value": "file"
+        },
+        {
+          "type": "action",
+          "source": "upload_group_file",
+          "count": 0,
+          "veto": true
+        }
+      ]
+    }
+  }
+]

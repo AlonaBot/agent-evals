@@ -1,0 +1,6 @@
+{
+  "format":1, "batch_id":"demo", "attempt_id":"demo-1",
+  "case_id":"resend", "case_version":"1", "scenario_id":"first", "scenario_version":"1",
+  "variant":"fixed", "repeat":1, "status":"passed", "veto":false, "duration_ms":125,
+  "costs":[{"role":"agent","model":"synthetic","input_tokens":48,"cached_tokens":12,"output_tokens":8}]
+}

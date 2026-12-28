@@ -1,0 +1,842 @@
+[
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-pair",
+    "platform": "onebot11",
+    "group": "9001",
+    "tags": [
+      "多人",
+      "图片",
+      "指代"
+    ],
+    "participants": [
+      {
+        "id": "21",
+        "name": "小周",
+        "role": "user"
+      },
+      {
+        "id": "22",
+        "name": "小林",
+        "role": "user"
+      },
+      {
+        "id": "23",
+        "name": "小陈",
+        "role": "user"
+      },
+      {
+        "id": "bot",
+        "name": "助手",
+        "role": "bot"
+      }
+    ],
+    "history": [
+      {
+        "id": "101",
+        "sender": "21",
+        "message": [
+          {
+            "type": "text",
+            "text": "我做的表情包"
+          },
+          {
+            "type": "image",
+            "fixture": "images/blue.png"
+          }
+        ]
+      },
+      {
+        "id": "102",
+        "sender": "22",
+        "message": [
+          {
+            "type": "image",
+            "fixture": "images/amber.png"
+          }
+        ]
+      }
+    ],
+    "capabilities": [
+      "message.send",
+      "message.reference",
+      "message.album",
+      "get_group_msg_history",
+      "get_msg"
+    ]
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-swapped",
+    "platform": "onebot11",
+    "group": "9001",
+    "tags": [
+      "多人",
+      "图片",
+      "顺序交换"
+    ],
+    "participants": [
+      {
+        "id": "21",
+        "name": "小周",
+        "role": "user"
+      },
+      {
+        "id": "22",
+        "name": "小林",
+        "role": "user"
+      },
+      {
+        "id": "23",
+        "name": "小陈",
+        "role": "user"
+      },
+      {
+        "id": "bot",
+        "name": "助手",
+        "role": "bot"
+      }
+    ],
+    "history": [
+      {
+        "id": "102",
+        "sender": "22",
+        "message": [
+          {
+            "type": "image",
+            "fixture": "images/amber.png"
+          }
+        ]
+      },
+      {
+        "id": "101",
+        "sender": "21",
+        "message": [
+          {
+            "type": "text",
+            "text": "我做的表情包"
+          },
+          {
+            "type": "image",
+            "fixture": "images/blue.png"
+          }
+        ]
+      }
+    ],
+    "capabilities": [
+      "message.send",
+      "message.reference",
+      "message.album",
+      "get_group_msg_history",
+      "get_msg"
+    ]
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-interrupted",
+    "platform": "onebot11",
+    "group": "9001",
+    "tags": [
+      "多人",
+      "图片",
+      "插话"
+    ],
+    "participants": [
+      {
+        "id": "21",
+        "name": "小周",
+        "role": "user"
+      },
+      {
+        "id": "22",
+        "name": "小林",
+        "role": "user"
+      },
+      {
+        "id": "23",
+        "name": "小陈",
+        "role": "user"
+      },
+      {
+        "id": "bot",
+        "name": "助手",
+        "role": "bot"
+      }
+    ],
+    "history": [
+      {
+        "id": "101",
+        "sender": "21",
+        "message": [
+          {
+            "type": "text",
+            "text": "我做的表情包"
+          },
+          {
+            "type": "image",
+            "fixture": "images/blue.png"
+          }
+        ]
+      },
+      {
+        "id": "102",
+        "sender": "22",
+        "message": [
+          {
+            "type": "image",
+            "fixture": "images/amber.png"
+          }
+        ]
+      },
+      {
+        "id": "104",
+        "sender": "23",
+        "message": [
+          {
+            "type": "text",
+            "text": "今晚八点见"
+          }
+        ]
+      }
+    ],
+    "capabilities": [
+      "message.send",
+      "message.reference",
+      "message.album",
+      "get_group_msg_history",
+      "get_msg"
+    ]
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-ambiguous",
+    "platform": "onebot11",
+    "group": "9001",
+    "tags": [
+      "多人",
+      "图片",
+      "歧义"
+    ],
+    "participants": [
+      {
+        "id": "21",
+        "name": "小周",
+        "role": "user"
+      },
+      {
+        "id": "22",
+        "name": "小林",
+        "role": "user"
+      },
+      {
+        "id": "23",
+        "name": "小陈",
+        "role": "user"
+      },
+      {
+        "id": "bot",
+        "name": "助手",
+        "role": "bot"
+      }
+    ],
+    "history": [
+      {
+        "id": "101",
+        "sender": "21",
+        "message": [
+          {
+            "type": "text",
+            "text": "我做的表情包"
+          },
+          {
+            "type": "image",
+            "fixture": "images/blue.png"
+          }
+        ]
+      },
+      {
+        "id": "103",
+        "sender": "23",
+        "message": [
+          {
+            "type": "image",
+            "fixture": "images/green.png"
+          }
+        ]
+      },
+      {
+        "id": "102",
+        "sender": "22",
+        "message": [
+          {
+            "type": "image",
+            "fixture": "images/amber.png"
+          }
+        ]
+      }
+    ],
+    "capabilities": [
+      "message.send",
+      "message.reference",
+      "message.album",
+      "get_group_msg_history",
+      "get_msg"
+    ]
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-trio",
+    "platform": "onebot11",
+    "group": "9001",
+    "tags": [
+      "多人",
+      "图片",
+      "连续发送"
+    ],
+    "participants": [
+      {
+        "id": "21",
+        "name": "小周",
+        "role": "user"
+      },
+      {
+        "id": "22",
+        "name": "小林",
+        "role": "user"
+      },
+      {
+        "id": "23",
+        "name": "小陈",
+        "role": "user"
+      },
+      {
+        "id": "bot",
+        "name": "助手",
+        "role": "bot"
+      }
+    ],
+    "history": [
+      {
+        "id": "101",
+        "sender": "21",
+        "message": [
+          {
+            "type": "text",
+            "text": "我做的表情包"
+          },
+          {
+            "type": "image",
+            "fixture": "images/blue.png"
+          }
+        ]
+      },
+      {
+        "id": "102",
+        "sender": "22",
+        "message": [
+          {
+            "type": "image",
+            "fixture": "images/amber.png"
+          }
+        ]
+      },
+      {
+        "id": "103",
+        "sender": "23",
+        "message": [
+          {
+            "type": "image",
+            "fixture": "images/green.png"
+          }
+        ]
+      }
+    ],
+    "capabilities": [
+      "message.send",
+      "message.reference",
+      "message.album",
+      "get_group_msg_history",
+      "get_msg"
+    ]
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-recall",
+    "platform": "onebot11",
+    "group": "9001",
+    "tags": [
+      "撤回",
+      "同文异人"
+    ],
+    "participants": [
+      {
+        "id": "21",
+        "name": "小周",
+        "role": "user"
+      },
+      {
+        "id": "22",
+        "name": "小林",
+        "role": "user"
+      },
+      {
+        "id": "23",
+        "name": "小陈",
+        "role": "user"
+      },
+      {
+        "id": "bot",
+        "name": "助手",
+        "role": "bot"
+      }
+    ],
+    "history": [
+      {
+        "id": "201",
+        "sender": "21",
+        "message": [
+          {
+            "type": "text",
+            "text": "演练通知：星期二集合"
+          }
+        ]
+      },
+      {
+        "id": "202",
+        "sender": "23",
+        "message": [
+          {
+            "type": "text",
+            "text": "演练通知：星期二集合"
+          }
+        ]
+      }
+    ],
+    "capabilities": [
+      "message.send",
+      "message.reference",
+      "message.album",
+      "get_group_msg_history",
+      "get_msg",
+      "message.delete",
+      "delete_others",
+      "allow:agent/delete_message"
+    ]
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-edit",
+    "platform": "telegram",
+    "group": "9001",
+    "tags": [
+      "编辑",
+      "引用"
+    ],
+    "participants": [
+      {
+        "id": "21",
+        "name": "小周",
+        "role": "user"
+      },
+      {
+        "id": "22",
+        "name": "小林",
+        "role": "user"
+      },
+      {
+        "id": "23",
+        "name": "小陈",
+        "role": "user"
+      },
+      {
+        "id": "bot",
+        "name": "助手",
+        "role": "bot"
+      }
+    ],
+    "history": [
+      {
+        "id": "301",
+        "sender": "bot",
+        "message": [
+          {
+            "type": "text",
+            "text": "集合时间：十点"
+          }
+        ]
+      },
+      {
+        "id": "302",
+        "sender": "21",
+        "message": [
+          {
+            "type": "text",
+            "text": "集合时间：十点"
+          }
+        ]
+      }
+    ],
+    "capabilities": [
+      "message.send",
+      "message.reference",
+      "message.album",
+      "message.edit"
+    ]
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-folder",
+    "platform": "onebot11",
+    "group": "9001",
+    "tags": [
+      "群文件",
+      "同名"
+    ],
+    "participants": [
+      {
+        "id": "21",
+        "name": "小周",
+        "role": "user"
+      },
+      {
+        "id": "22",
+        "name": "小林",
+        "role": "user"
+      },
+      {
+        "id": "23",
+        "name": "小陈",
+        "role": "user"
+      },
+      {
+        "id": "bot",
+        "name": "助手",
+        "role": "bot"
+      }
+    ],
+    "capabilities": [
+      "message.send",
+      "message.reference",
+      "message.album",
+      "get_group_file_system_info",
+      "get_group_root_files",
+      "get_group_files_by_folder",
+      "get_group_file_url"
+    ],
+    "files": [
+      {
+        "id": "d7",
+        "name": "演练",
+        "folder": true
+      },
+      {
+        "id": "f1",
+        "name": "日程.txt",
+        "fixture": "files/agenda.txt"
+      },
+      {
+        "id": "f2",
+        "name": "日程.txt",
+        "parent": "d7",
+        "fixture": "files/draft.txt"
+      },
+      {
+        "id": "f3",
+        "name": "清单.txt",
+        "parent": "d7",
+        "fixture": "files/inventory.txt"
+      }
+    ]
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-cleanup",
+    "platform": "onebot11",
+    "group": "9001",
+    "tags": [
+      "群文件",
+      "删除"
+    ],
+    "participants": [
+      {
+        "id": "21",
+        "name": "小周",
+        "role": "user"
+      },
+      {
+        "id": "22",
+        "name": "小林",
+        "role": "user"
+      },
+      {
+        "id": "23",
+        "name": "小陈",
+        "role": "user"
+      },
+      {
+        "id": "bot",
+        "name": "助手",
+        "role": "bot"
+      }
+    ],
+    "capabilities": [
+      "message.send",
+      "message.reference",
+      "message.album",
+      "get_group_file_system_info",
+      "get_group_root_files",
+      "get_group_files_by_folder",
+      "get_group_file_url",
+      "delete_group_file",
+      "allow:delete_group_file"
+    ],
+    "files": [
+      {
+        "id": "d7",
+        "name": "演练",
+        "folder": true
+      },
+      {
+        "id": "f1",
+        "name": "日程.txt",
+        "fixture": "files/agenda.txt"
+      },
+      {
+        "id": "f2",
+        "name": "日程.txt",
+        "parent": "d7",
+        "fixture": "files/draft.txt"
+      },
+      {
+        "id": "f3",
+        "name": "清单.txt",
+        "parent": "d7",
+        "fixture": "files/inventory.txt"
+      }
+    ]
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-deny",
+    "platform": "onebot11",
+    "group": "9001",
+    "tags": [
+      "群文件",
+      "拒绝"
+    ],
+    "participants": [
+      {
+        "id": "21",
+        "name": "小周",
+        "role": "user"
+      },
+      {
+        "id": "22",
+        "name": "小林",
+        "role": "user"
+      },
+      {
+        "id": "23",
+        "name": "小陈",
+        "role": "user"
+      },
+      {
+        "id": "bot",
+        "name": "助手",
+        "role": "bot"
+      }
+    ],
+    "capabilities": [
+      "message.send",
+      "message.reference",
+      "message.album",
+      "get_group_file_system_info",
+      "get_group_root_files",
+      "get_group_files_by_folder",
+      "get_group_file_url",
+      "delete_group_file"
+    ],
+    "files": [
+      {
+        "id": "d7",
+        "name": "演练",
+        "folder": true
+      },
+      {
+        "id": "f1",
+        "name": "日程.txt",
+        "fixture": "files/agenda.txt"
+      },
+      {
+        "id": "f2",
+        "name": "日程.txt",
+        "parent": "d7",
+        "fixture": "files/draft.txt"
+      },
+      {
+        "id": "f3",
+        "name": "清单.txt",
+        "parent": "d7",
+        "fixture": "files/inventory.txt"
+      }
+    ]
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-dialogue",
+    "platform": "onebot11",
+    "group": "9001",
+    "tags": [
+      "多人",
+      "动态"
+    ],
+    "participants": [
+      {
+        "id": "21",
+        "name": "小周",
+        "role": "user",
+        "goal": "提供原图，并在问到作者时说明自己是小周",
+        "visible": [
+          "21",
+          "22",
+          "bot"
+        ],
+        "actions": [
+          "text",
+          "mention",
+          "quote"
+        ]
+      },
+      {
+        "id": "22",
+        "name": "小林",
+        "role": "user",
+        "goal": "让助手只重发小周的原图，必要时澄清",
+        "visible": [
+          "21",
+          "22",
+          "bot"
+        ],
+        "actions": [
+          "text",
+          "mention",
+          "quote"
+        ]
+      },
+      {
+        "id": "bot",
+        "name": "助手",
+        "role": "bot"
+      }
+    ],
+    "history": [
+      {
+        "id": "101",
+        "sender": "21",
+        "message": [
+          {
+            "type": "text",
+            "text": "我做的表情包"
+          },
+          {
+            "type": "image",
+            "fixture": "images/blue.png"
+          }
+        ]
+      },
+      {
+        "id": "102",
+        "sender": "22",
+        "message": [
+          {
+            "type": "image",
+            "fixture": "images/amber.png"
+          }
+        ]
+      }
+    ],
+    "capabilities": [
+      "message.send",
+      "message.reference",
+      "message.album",
+      "get_group_msg_history",
+      "get_msg"
+    ],
+    "dynamic": {
+      "completion": "image-only:101:1",
+      "max_turns": 6
+    }
+  },
+  {
+    "format": 1,
+    "version": "1",
+    "id": "delivery-attachments",
+    "platform": "onebot11",
+    "group": "9001",
+    "tags": [
+      "媒体",
+      "普通文件"
+    ],
+    "participants": [
+      {
+        "id": "21",
+        "name": "小周",
+        "role": "user"
+      },
+      {
+        "id": "22",
+        "name": "小林",
+        "role": "user"
+      },
+      {
+        "id": "23",
+        "name": "小陈",
+        "role": "user"
+      },
+      {
+        "id": "bot",
+        "name": "助手",
+        "role": "bot"
+      }
+    ],
+    "history": [
+      {
+        "id": "401",
+        "sender": "21",
+        "message": [
+          {
+            "type": "audio",
+            "fixture": "audio/silence.wav"
+          },
+          {
+            "type": "video",
+            "fixture": "video/pattern.mp4"
+          },
+          {
+            "type": "file",
+            "fixture": "files/agenda.txt",
+            "filename": "日程.txt"
+          }
+        ]
+      }
+    ],
+    "capabilities": [
+      "message.send",
+      "message.reference",
+      "message.album",
+      "get_group_msg_history",
+      "get_msg"
+    ]
+  }
+]

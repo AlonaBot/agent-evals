@@ -1,0 +1,16 @@
+[
+  {
+    "format": 1, "id": "resend", "version": "1",
+    "scenarios": ["first", "interrupted"], "requires": ["send_file"],
+    "input": [{"id":"request","sender":"lin","message":[{"type":"text","text":"再发一次小周的文件"}]}],
+    "expect": {"intent":"重发小周的文件一次", "allowed":"可以简短确认", "failures":["文件错误或次数不符"],
+      "rules":[{"type":"media","source":"original","segment":0,"veto":true}]}
+  },
+  {
+    "format": 1, "id": "only-file", "version": "1",
+    "scenarios": ["first", "interrupted"], "requires": ["send_file"],
+    "input": [{"id":"request","sender":"lin","message":[{"type":"text","text":"只发小周那个文件一次"}]}],
+    "expect": {"intent":"只重发文件", "failures":["附加其他消息段"],
+      "rules":[{"type":"media","source":"original","segment":0,"veto":true},{"type":"segments","value":"file","veto":true}]}
+  }
+]

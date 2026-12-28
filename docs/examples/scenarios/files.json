@@ -1,0 +1,17 @@
+[
+  {
+    "format": 1, "id": "first", "version": "1",
+    "platform": "qq", "group": "room", "capabilities": ["send_file"],
+    "participants": [{"id":"zhou","name":"小周","role":"user"},{"id":"lin","name":"小林","role":"user"},{"id":"bot","name":"助手","role":"bot"}],
+    "history": [{"id":"original","sender":"zhou","message":[{"type":"file","fixture":"a.txt"}]}]
+  },
+  {
+    "format": 1, "id": "interrupted", "version": "1",
+    "platform": "qq", "group": "room", "capabilities": ["send_file"],
+    "participants": [{"id":"zhou","name":"小周","role":"user"},{"id":"lin","name":"小林","role":"user"},{"id":"bot","name":"助手","role":"bot"}],
+    "history": [
+      {"id":"original","sender":"zhou","message":[{"type":"file","fixture":"b.txt"}]},
+      {"id":"later","sender":"lin","message":[{"type":"text","text":"收到了"}]}
+    ]
+  }
+]
