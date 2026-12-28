@@ -69,6 +69,10 @@ func TestLive(t *testing.T) {
 				t.Logf("skip %s missing local card", s.id)
 				continue
 			}
+			if start := os.Getenv("LIVE_ATTEMPT_START"); strings.HasSuffix(s.id, "-original") && start != "" && start != "1" {
+				t.Logf("skip %s original card runs once", s.id)
+				continue
+			}
 			selected = append(selected, s)
 			cost += s.estimate
 			t.Logf("plan %s ~%d", s.id, s.estimate)

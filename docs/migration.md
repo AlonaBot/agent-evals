@@ -1,17 +1,23 @@
 # 旧评测迁移清单
 
-[题目](../cases/legacy.json)、[场景](../scenarios/legacy.json)和[组合](../suites/legacy.json)沿用原 ID、选题顺序和断言。原始脚本见同一提交下的[功能题](https://github.com/AlonaBot/alonabot-agent/tree/fd433ffdbc80e8cdab15d89f839373a6f38f887a/.agents/skills/alonabot-agent-live-test)和[人格题](https://github.com/AlonaBot/alonabot-agent/tree/fd433ffdbc80e8cdab15d89f839373a6f38f887a/.agents/skills/alonabot-agent-roleplay-eval)。
+[题目](../cases/legacy.json)、[场景](../scenarios/legacy.json)和[组合](../suites/legacy.json)沿用原 ID 和选题顺序。`instruction-format` 自 `fd433ff-v2` 起逐轮核对 `cat`、`dog`、`bird` 及输出格式。原始脚本见同一提交下的[功能题](https://github.com/AlonaBot/alonabot-agent/tree/fd433ffdbc80e8cdab15d89f839373a6f38f887a/.agents/skills/alonabot-agent-live-test)和[人格题](https://github.com/AlonaBot/alonabot-agent/tree/fd433ffdbc80e8cdab15d89f839373a6f38f887a/.agents/skills/alonabot-agent-roleplay-eval)。
 
 ## 按题目选择执行模板
 
-通用 `plan` 按套件条目展开题目、场景、变体和重复序号。模板题的输入由脚本生成，通用计划不提供这部分请求估算。按 `case_id` 查题目的 `extension`，用下表对应脚本先 `plan` 再按授权 `run`。选择模板看 `case.extension`，套件名只用于选题。
+`plan` 默认输出组合 JSON。指定 `-agent` 后，执行器按 `case.extension` 调用对应脚本，打印组合和请求估算。`-repeat 2` 只选第二次，运行记录对应 `2.log`。
+
+```fish
+go run ./runner plan -suite legacy-roleplay -case su-group -variant su -repeat 2 -agent ../agent
+```
+
+获授权后保留筛选条件，将 `plan` 改为 `run` 并追加 `-live -config $d/target.json -out $d/results`。`$d` 为仓外私有目录，连接文件格式见[功能指南](live.md)。人格场景按[人格指南](roleplay.md)设置 `LIVE_JUDGE`、`ROLE_PROVIDER`、`JUDGE_PROVIDER` 和所需的 `ROLE_CARD` 或 `ROLE_ORIGINAL`。模板使用 Agent 锁定的依赖。直接调用脚本时参数如下。
 
 | `case.extension` | 场景脚本 | `plan` 或 `run` 后的参数 | 场景说明与实现 |
 | --- | --- | --- | --- |
 | `legacy-live` | [功能脚本](../runner/legacy/live/run.sh) | `选择 [次数]`，默认 1 次 | [功能指南](live.md)、[功能模板](../runner/legacy/live/cases.go.txt) |
 | `legacy-roleplay` | [人格脚本](../runner/legacy/roleplay/run.sh) | `[选择] [次数] [改写卡] [原卡]`，默认 `all 3` | [人格指南](roleplay.md)、[人格模板](../runner/legacy/roleplay/cases.go.txt) |
 
-例如 `go run ./runner plan -suite legacy-roleplay -case su-group` 展开 `su-group` 与 `legacy-group` 的 `su` 变体，共三次。脚本按题号选择对应场景和变体，次数传 `3` 可复现完整组合。下方示例仅估算一次。
+省略 `-repeat` 时，`su-group` 会展开 `legacy-group` 场景的 `su` 变体，共三次。
 
 多轮输入、时序、动态值和判分由 `runner/legacy` 中的模板维护。`mixed` 涉及私聊与群聊，作用域题还会新建 g2。
 
@@ -31,7 +37,7 @@ sh runner/legacy/live/run.sh plan chat-reset 1
 sh runner/legacy/roleplay/run.sh plan su-group 1
 ```
 
-按对应指南核对隔离、模型和费用，授权后将 `plan` 改为 `run`。选择可用题号、分类、`all` 或含 `failed` 的目录，目录相对 Agent 根解析。首行目录内 `N.log` 对应第 N 次，按 `TestLive/题号` 定位，复跑沿用原卡、次数与版本。人格原卡只执行一次，缺卡时跳过对应题。请求列为单次目标模型估算，人格题每次另加一次初判。完整功能计划 20 题共 69 次。人格两卡齐备、重复三次时为 412 轮、469 次目标请求和 39 次初判。
+按对应指南核对隔离、模型和费用，授权后将 `plan` 改为 `run`。选择可用题号、分类、`all` 或含 `failed` 的目录，目录相对 Agent 根解析。首行目录内 `N.log` 对应第 N 次，按 `TestLive/题号` 定位，复跑沿用原卡、次数与版本。人格原卡只执行一次。缺卡时计划会标记跳过，单独运行该题会报错。请求列为单次目标模型估算，人格题每次另加一次初判。完整功能计划 20 题共 69 次。人格两卡齐备、重复三次时为 412 轮、469 次目标请求和 39 次初判。
 
 ## 记忆题适用性
 

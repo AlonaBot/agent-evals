@@ -137,11 +137,22 @@ func Simulate(t *testing.T, p *sdk.Plugin, config string, s schema.Scenario, inp
 			result.PrimaryPlatformMessageID = id
 			result.PlatformMessageIDs[0] = id
 			result.PartResults[0].PlatformMessageIDs[0] = id
-			m, data, err := outgoing(platform, plugintest.Sent{Chain: c.Chain, AccountID: c.AccountID, Result: result})
+			m, data, err := outgoing(platform, plugintest.Sent{To: c.To, Chain: c.Chain, AccountID: c.AccountID, Result: result})
 			if err != nil {
 				return nil, platformError(err)
 			}
-			if err := platform.Deliver(m, data); err != nil {
+			var recipient string
+			if s.Group == "" {
+				_, kind, id, _, err := message.ParseSID(c.To)
+				if err != nil {
+					return nil, platformError(err)
+				}
+				if kind != message.ChatPrivate {
+					return nil, platformError(simulation.ErrDenied)
+				}
+				recipient = id
+			}
+			if err := platform.DeliverTo(recipient, m, data); err != nil {
 				return nil, platformError(err)
 			}
 			return result, nil
@@ -182,7 +193,7 @@ func Simulate(t *testing.T, p *sdk.Plugin, config string, s schema.Scenario, inp
 			return c.SendResult, nil
 		},
 	}
-	caps := []string{"message.send", "message.markdown", "message.album", "message.reference"}
+	caps := []string{"message.send"}
 	for _, cap := range s.Capabilities {
 		if strings.HasPrefix(cap, "message.") && !slices.Contains(caps, cap) {
 			caps = append(caps, cap)
@@ -238,7 +249,7 @@ func Simulate(t *testing.T, p *sdk.Plugin, config string, s schema.Scenario, inp
 		if s.Group == "" {
 			session = message.SID(plugintest.InstanceID, message.ChatPrivate, m.Sender, "")
 		}
-		chain := incoming(t, h, m, session, platform.Media(), platform.History(), names)
+		chain := incoming(t, h, m, session, platform.Media(), platform.HistoryFor(m.Sender), names)
 		r, err := h.Submit(chat, plugintest.User{ID: m.Sender, Name: names[m.Sender]}, chain).Wait(t.Context())
 		if err != nil {
 			obs.Error = err.Error()
@@ -272,7 +283,7 @@ func Simulate(t *testing.T, p *sdk.Plugin, config string, s schema.Scenario, inp
 			break
 		}
 		if s.Dynamic != nil {
-			next, reason, err := platform.Next(t.Context(), turn+1, nil, obs.Messages[before:], func(u schema.Participant, h []schema.Message) schema.Message { return SimulatePeer(t, u, h) })
+			next, reason, err := platform.Next(t.Context(), turn+1, nil, obs.Messages[before:], SimulatePeer)
 			if err != nil {
 				obs.Error = err.Error()
 			}
@@ -359,9 +370,12 @@ func outgoing(p *simulation.Platform, s plugintest.Sent) (schema.Message, map[in
 			part.Target = v.ExternalUserID
 		case message.ReferenceSegment:
 			part.Type = "quote"
-			_, id, err := message.ParseRef(v.Ref)
+			session, id, err := message.ParseRef(v.Ref)
 			if err != nil {
 				return m, data, err
+			}
+			if session != s.To {
+				return m, data, simulation.ErrDenied
 			}
 			part.Target = id
 		case message.ImageSegment:

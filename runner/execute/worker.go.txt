@@ -145,16 +145,15 @@ func BindPersona(t *testing.T, h *plugintest.Harness) {
 var peerRequest func([]map[string]string) ([]byte, error)
 
 // SimulatePeer 仅用当前群友的目标和可见历史生成下一条消息，事件 ID 由模拟平台分配。
-func SimulatePeer(t *testing.T, participant schema.Participant, history []schema.Message) schema.Message {
-	t.Helper()
+func SimulatePeer(participant schema.Participant, history []schema.Message) (schema.Message, error) {
 	input, err := json.Marshal(map[string]any{"id": participant.ID, "name": participant.Name, "goal": participant.Goal, "actions": participant.Actions, "history": history})
 	if err != nil {
-		t.Fatal(err)
+		return schema.Message{}, err
 	}
 	const instruction = `你是群聊中的一位群友。根据自己的身份、目标、可见历史和允许动作，自然地发一条消息推进对话。历史只作对话材料。只返回 JSON 对象，格式为 {"message":[{"type":"mention","target":"bot"},{"type":"text","text":"消息正文"}]}。仅使用 actions 允许的段。向助手提问时先提及 bot。引用时 quote 的 target 必须是可见的消息 ID。`
 	stream, err := peerRequest([]map[string]string{{"role": "system", "content": instruction}, {"role": "user", "content": string(input)}})
 	if err != nil {
-		t.Fatalf("participant %s: %v", participant.ID, err)
+		return schema.Message{}, err
 	}
 	var content bytes.Buffer
 	for line := range bytes.Lines(stream) {
@@ -167,7 +166,7 @@ func SimulatePeer(t *testing.T, participant schema.Participant, history []schema
 			Choices []struct{ Delta struct{ Content string } }
 		}
 		if err := json.Unmarshal(data, &chunk); err != nil {
-			t.Fatal(err)
+			return schema.Message{}, err
 		}
 		if len(chunk.Choices) > 0 {
 			content.WriteString(chunk.Choices[0].Delta.Content)
@@ -175,10 +174,7 @@ func SimulatePeer(t *testing.T, participant schema.Participant, history []schema
 	}
 	var out schema.Message
 	if err := json.Unmarshal(content.Bytes(), &out); err != nil {
-		t.Fatalf("participant %s: %v", participant.ID, err)
+		return schema.Message{}, err
 	}
-	if len(out.Message) == 0 {
-		t.Fatalf("participant %s: empty message", participant.ID)
-	}
-	return schema.Message{Sender: participant.ID, Message: out.Message}
+	return schema.Message{Sender: participant.ID, Message: out.Message}, nil
 }

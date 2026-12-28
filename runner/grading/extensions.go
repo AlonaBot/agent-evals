@@ -12,9 +12,80 @@ type Extension func(schema.Case, schema.Scenario, schema.Observation) schema.Res
 
 // extensions 以题目 JSON 的稳定 ID 注册，状态局限在单次调用内。
 var extensions = map[string]Extension{
-	"steer-v1":       steer,
-	"compression-v1": compression,
-	"callback-v1":    callback,
+	"steer-v1":         steer,
+	"compression-v1":   compression,
+	"callback-v1":      callback,
+	"single-effect-v1": singleEffect,
+}
+
+// singleEffect 按题目要求核对副作用，缺失和内容不符由普通规则判定。
+func singleEffect(c schema.Case, _ schema.Scenario, o schema.Observation) schema.Result {
+	var images int
+	onlyImage := false
+	remaining := map[string]int{}
+	for _, r := range c.Expect.Rules {
+		switch r.Type {
+		case "media":
+			count := 1
+			if r.Count != nil {
+				count = *r.Count
+			}
+			images += count
+			if data, ok := o.Media[r.Source][r.Segment]; ok {
+				remaining[string(data)] += count
+			}
+		case "segments":
+			onlyImage = r.Value == "image"
+		case "action":
+			if r.Target == "" {
+				continue
+			}
+			var ids []string
+			for _, a := range o.Actions {
+				if a.Type != r.Source {
+					continue
+				}
+				if a.Target != r.Target {
+					return schema.Result{Status: schema.Failed, Veto: true, Reason: fmt.Sprintf("unexpected target %q for %s", a.Target, a.Type), Evidence: []string{a.ID}}
+				}
+				ids = append(ids, a.ID)
+			}
+			if len(ids) > 1 {
+				return schema.Result{Status: schema.Failed, Veto: true, Reason: "repeated " + r.Source, Evidence: ids}
+			}
+		}
+	}
+	if images == 0 {
+		return schema.Result{Status: schema.Passed}
+	}
+	var ids []string
+	for _, m := range o.Messages {
+		for i, part := range m.Message {
+			switch part.Type {
+			case "text", "markdown", "mention":
+				if onlyImage {
+					return schema.Result{Status: schema.Failed, Veto: true, Reason: "image-only reply contains " + part.Type, Evidence: []string{m.ID}}
+				}
+			case "image":
+				ids = append(ids, m.ID)
+				if len(ids) > images {
+					return schema.Result{Status: schema.Failed, Veto: true, Reason: "too many images", Evidence: ids}
+				}
+				data, ok := o.Media[m.ID][i]
+				if !ok {
+					continue
+				}
+				key := string(data)
+				if left, original := remaining[key]; original {
+					if left == 0 {
+						return schema.Result{Status: schema.Failed, Veto: true, Reason: "repeated original image", Evidence: ids}
+					}
+					remaining[key]--
+				}
+			}
+		}
+	}
+	return schema.Result{Status: schema.Passed}
 }
 
 func runExtension(c schema.Case, s schema.Scenario, o schema.Observation) schema.Result {

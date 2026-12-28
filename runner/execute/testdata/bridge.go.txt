@@ -19,7 +19,10 @@ func Simulate(t *testing.T, p *sdk.Plugin, config string, s schema.Scenario, inp
 	if len(r.Sends) != 1 {
 		t.Fatalf("sends: %+v", r.Sends)
 	}
-	peer := SimulatePeer(t, schema.Participant{ID: "lin", Goal: "peer-goal", Actions: []string{"text"}}, input)
+	peer, err := SimulatePeer(schema.Participant{ID: "lin", Goal: "peer-goal", Actions: []string{"text"}}, input)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if peer.Sender != "lin" || peer.Message[0].Text != "peer reply" {
 		t.Fatal(peer)
 	}

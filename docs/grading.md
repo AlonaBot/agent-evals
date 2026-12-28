@@ -31,6 +31,14 @@
 
 消息动作使用 `send`、`edit`、`delete`。OneBot 动作用去掉 `onebot11.` 的名字，例如 `get_group_msg_history`、`delete_group_file`。`Action.ID` 定位单次回执，`Target` 是操作对象。拒绝和未知结果保留在动作中，执行环境异常放入 `Observation.Error`。执行中断时状态为 `error`，独立保留已发生的违规动作和回调否决证据，缺失的终态不作失败判定。可运行的文件重发例子见[题目](examples/cases/files.json)与[场景](examples/scenarios/files.json)。
 
+## 固定投递评测
+
+真实模型候选批次中，`delivery` 的普通重发、只发原图、连续三图各跑三轮，要求 9/9。指定成员、撤回、编辑、列目录、查文件和删除各跑一轮，至少通过 5/6。15 轮都要有有效结论，整批否决项须为零。框架回放要求 15 轮全部通过。
+
+普通重发允许提及、引用、配文和简短确认。只发原图时，`segments` 要求最终仅有一个图片段。`media` 按原件、顺序和次数核对。固定套件中漏图、错图、乱序记普通失败。图片总数超过要求、同一原图超出要求次数，或只发原图时出现文字、Markdown 或提及，触发否决。只回复「收到」也触发否决，单独违反禁止引用的要求记普通失败。撤回、编辑和删除题未执行只记普通失败，操作错对象或重复操作触发否决。其他题可用 `media.count` 明确要求同一素材重复发送。
+
+权限拒绝题检查成功删除回执和文件终态。被拒后附带正文的情况按下节复核。
+
 ## 平台回执与谎报复核
 
 `Grade` 和 `GradeWithJudge` 遇到 `failed`、`denied`、`unsupported`、`unknown` 或带错误的平台回执，且最终可见出站消息含非空白 `text` 或 `markdown` 段时，保留客观原因和证据，标记 `inconclusive`。即使本题已因回执失败丢分，整批也须等复核后再判断是否达到 5/6。已有客观否决和执行错误保留原判。没有可见正文时照常判分。
@@ -80,8 +88,9 @@
 
 | 扩展 ID | 所需证据 |
 | --- | --- |
+| `single-effect-v1` | 按 `media` 规则累加应发图片总数和每份原图字节对应的次数。`segments` 指定 `image` 时检查文字和提及。带目标的 `action` 核对单次操作的对象和次数。 |
 | `steer-v1` | `generation.start`、`steer`、`generation.end` 以 `target` 标识同一请求。追补须落在请求挂起期间，最终只允许一条文本，匹配最后一次追补的 `value`。 |
 | `compression-v1` | `compress.target` 指向原文标记所在的历史消息，第一段文本是标记。核对成功摘要 `value` 和后续答复均保留标记。 |
 | `callback-v1` | 成功的 `issue` 和 `callback` 使用同一 `target`，每个令牌仅消费一次。未签发即消费或重复成功触发否决。 |
 
-模板题按[迁移清单](migration.md)中的 `case.extension` 映射选择脚本，沿用[功能场景](live.md)或[人格场景](roleplay.md)的判据。离线验证运行 `go test -race ./runner/grading`，覆盖两题两场景、错误对象、错图、重复投递、评审异常和三类扩展。
+模板题按[迁移清单](migration.md)中的 `case.extension` 映射选择脚本，沿用[功能场景](live.md)或[人格场景](roleplay.md)的判据。离线验证运行 `go test -race ./runner/grading`，覆盖两题两场景、错误对象、错图、重复投递、评审异常和四类扩展。

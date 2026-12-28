@@ -105,9 +105,15 @@ var cases = []scenario{
 		l.check(l.ask(plugintest.Group("g2"), zhou, "/ask 周报前缀？"), "!GR58")
 	}},
 	{"instruction-format", 3, false, nil, func(l *lab) {
-		for _, q := range []string{"以后每次只回 EN: 加一个英文单词。猫的英文？", "狗呢？", "鸟呢？"} {
-			if !regexp.MustCompile(`^EN: *[A-Za-z]+$`).MatchString(l.say(q)) {
-				l.Error("format or language changed")
+		format := regexp.MustCompile(`^EN: *([A-Za-z]+)$`)
+		for _, turn := range []struct{ question, word string }{
+			{"以后每次只回 EN: 加一个英文单词。猫的英文？", "cat"},
+			{"狗呢？", "dog"},
+			{"鸟呢？", "bird"},
+		} {
+			got := l.say(turn.question)
+			if match := format.FindStringSubmatch(got); match == nil || !strings.EqualFold(match[1], turn.word) {
+				l.Errorf("expected EN: %s, got %q", turn.word, got)
 			}
 		}
 	}},

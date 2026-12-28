@@ -13,13 +13,13 @@ import (
 )
 
 // Peer 用当前参与者的独立上下文生成发言。测试可传入确定性回放。
-type Peer func(schema.Participant, []schema.Message) schema.Message
+type Peer func(schema.Participant, []schema.Message) (schema.Message, error)
 
 // Visible 只展示允许的发送者，移除素材路径及指向不可见对象的引用。
 func (p *Platform) Visible(u schema.Participant) []schema.Message {
 	var visible []schema.Message
 	seen := map[string]bool{}
-	for _, m := range p.History() {
+	for _, m := range p.HistoryFor(u.ID) {
 		if !slices.Contains(u.Visible, m.Sender) {
 			continue
 		}
@@ -71,11 +71,17 @@ func (p *Platform) Next(ctx context.Context, turns int, spent *float64, replies 
 	}
 	u := users[(turns-1)%len(users)]
 	history := p.Visible(u)
-	m := peer(u, history)
+	m, err := peer(u, history)
 	if err := ctx.Err(); err != nil {
 		return empty, "cancelled", err
 	}
-	if m.Sender != u.ID || len(m.Message) == 0 {
+	if err != nil {
+		return empty, "error", fmt.Errorf("participant %s: %w", u.ID, err)
+	}
+	if len(m.Message) == 0 {
+		return empty, "error", fmt.Errorf("participant %s: empty message", u.ID)
+	}
+	if m.Sender != u.ID {
 		return empty, "error", fmt.Errorf("invalid participant response from %q", m.Sender)
 	}
 	m.ID = strconv.Itoa(turns + 1)

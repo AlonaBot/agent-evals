@@ -186,6 +186,9 @@ func (u *usage) add(b Batch, c Charge) {
 	}
 }
 func (u usage) cost(tasks int) string {
+	if u.coverage.total == 0 {
+		return "—"
+	}
 	if len(u.money) == 0 {
 		return fmt.Sprintf("未知（0/%d）", u.coverage.total)
 	}
@@ -231,15 +234,29 @@ func (b Batch) metrics(attempts []Attempt) efficiency {
 				e.calls[i].add(float64(*v), true)
 			}
 		}
-		if len(a.Costs) == 0 {
-			e.usage.add(b, Charge{})
-		}
+		modelRecords := 0
 		for _, c := range a.Costs {
+			if c.Role != "other" {
+				modelRecords++
+			}
 			e.usage.add(b, c)
 			if e.roles[c.Role] == nil {
 				e.roles[c.Role] = &usage{}
 			}
 			e.roles[c.Role].add(b, c)
+		}
+		missing := 0
+		if a.ModelCalls != nil {
+			missing = *a.ModelCalls - modelRecords
+		}
+		if len(a.Costs) == 0 {
+			missing = max(1, missing)
+		}
+		if missing > 0 {
+			e.coverage.total += missing
+			for i := range e.tokens {
+				e.tokens[i].total += missing
+			}
 		}
 	}
 	slices.Sort(e.durations)

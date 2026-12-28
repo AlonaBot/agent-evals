@@ -31,12 +31,11 @@ go run ./runner run -suite delivery -case delivery-only -repeat 1 -agent ../agen
 
 ## 功能与人格计划
 
-通用 `plan` 展开题目与场景组合。模板题按 `case.extension` 选择[功能场景](docs/live.md)或[人格场景](docs/roleplay.md)脚本，由脚本估算请求并执行。参数与复跑方式见[迁移清单](docs/migration.md)。
+`plan` 展开题目与场景组合。加上 `-agent` 可以离线估算[功能场景](docs/live.md)和[人格场景](docs/roleplay.md)的请求量。执行和复跑方式见[迁移清单](docs/migration.md)。
 
 ```fish
-set -lx AGENT_DIR (realpath ../agent)
-sh runner/legacy/live/run.sh plan chat-reset 1
-sh runner/legacy/roleplay/run.sh plan su-group 1
+go run ./runner plan -suite legacy-live -case chat-reset -agent ../agent
+go run ./runner plan -suite legacy-roleplay -case su-group -repeat 2 -agent ../agent
 ```
 
 ## 维护与查阅

@@ -66,6 +66,12 @@ func (b Batch) scores() (all, focus, rest score) {
 	}
 	return
 }
+func (b Batch) otherMinimum() int {
+	if b.Stage == "framework" {
+		return 6
+	}
+	return 5
+}
 func (b Batch) conclusion() string {
 	all, f, r := b.scores()
 	if b.Scope == "dynamic" {
@@ -75,6 +81,9 @@ func (b Batch) conclusion() string {
 		return "局部复测，仅更新单项"
 	}
 	if all.veto > 0 {
+		if b.IsBaseline {
+			return "基线触发否决项"
+		}
 		return "否决项触发，验收失败"
 	}
 	if all.unsupported > 0 {
@@ -86,8 +95,11 @@ func (b Batch) conclusion() string {
 	if !all.complete() {
 		return "未完成"
 	}
-	if b.acceptance() {
-		if f.passed == 9 && r.passed >= 5 {
+	if b.IsBaseline {
+		return "基线已完成"
+	}
+	if b.acceptance() && b.Stage != "platform" {
+		if f.passed == 9 && r.passed >= b.otherMinimum() {
 			return "达到验收要求"
 		}
 		return "未达验收要求"
@@ -116,7 +128,7 @@ func (b Batch) judgeSettings() string {
 	return strings.Join([]string{b.Judge, b.JudgeModel, b.JudgePrompt}, " ")
 }
 func (b Batch) conditions() []string {
-	return []string{b.Stage, b.Suite, b.SuiteVersion, b.Rules, b.Model, b.modelSettings(), b.Persona, b.Policy, b.judgeSettings()}
+	return []string{b.Stage, b.Suite, b.Rules, b.Model, b.modelSettings(), b.Persona, b.Policy, b.judgeSettings()}
 }
 
 const unchanged = "相同条件重跑，差异仅表示本次波动"
@@ -162,8 +174,12 @@ func classify(l, r Batch, x, y score) string {
 		return "新增能力"
 	case !x.complete() || !y.complete():
 		return "未完成或缺少能力"
-	case y.passed != x.passed && changes(l, r) == unchanged:
+	case (y.passed != x.passed || y.veto != x.veto) && changes(l, r) == unchanged:
 		return "同条件波动"
+	case y.veto > x.veto:
+		return "退步（否决增加）"
+	case y.veto < x.veto && y.passed >= x.passed:
+		return "改善（否决减少）"
 	case y.passed > x.passed:
 		return "改善"
 	case y.passed < x.passed:
@@ -176,6 +192,19 @@ func classify(l, r Batch, x, y score) string {
 }
 func compare(out *strings.Builder, l, r Batch, files map[string]string) {
 	fmt.Fprintf(out, "\n#### 与 %s 对照\n\n%s → %s。%s。\n\n", l.ID, link(l), link(r), changes(l, r))
+	// 局部复测按原重复序号取对照，保留原题目和场景版本供后续核对。
+	if r.Scope == "partial" && r.Retest == l.ID {
+		var selected []schema.Attempt
+		for _, p := range r.Plan {
+			for _, original := range l.Plan {
+				if label(original) == label(p) && original.Repeat == p.Repeat {
+					selected = append(selected, original)
+					break
+				}
+			}
+		}
+		l.Plan, l.Scope = selected, r.Scope
+	}
 	left, right := l.groups(), r.groups()
 	keys := sortedKeys(left)
 	for k := range right {
@@ -193,6 +222,8 @@ func compare(out *strings.Builder, l, r Batch, files map[string]string) {
 		x, y := evaluate(a), evaluate(b)
 		finding := ""
 		switch {
+		case len(a) == 0 && r.Retest == l.ID:
+			finding = "原批次无对应位置"
 		case len(a) == 0:
 			finding = "新增题目"
 		case len(b) == 0:
@@ -208,7 +239,7 @@ func compare(out *strings.Builder, l, r Batch, files map[string]string) {
 			}
 			if finding != "稳定通过" {
 				for i, v := range b {
-					if (a[i].Status != v.Status || v.Status == schema.Failed || v.Veto) && v.Dialogue != "" && a[i].ID != "" && a[i].Actions != "" && v.Actions != "" && v.Intent != "" && v.Basis != "" {
+					if (a[i].Status != v.Status || a[i].Veto != v.Veto || v.Status == schema.Failed || v.Veto) && v.Dialogue != "" && a[i].ID != "" && a[i].Actions != "" && v.Actions != "" && v.Intent != "" && v.Basis != "" {
 						topic := k
 						if strings.HasPrefix(v.CaseID, "delivery-") {
 							topic = fmt.Sprintf("[%s](../../cases/delivery.json)", k)
@@ -243,7 +274,7 @@ func compare(out *strings.Builder, l, r Batch, files map[string]string) {
 				add(fmt.Sprintf("P%.0f (ms)", 100*v), metric{x, 1, 1}, metric{y, 1, 1})
 			}
 		}
-		if p.coverage.full() && q.coverage.full() {
+		if p.coverage.full() && q.coverage.full() && len(p.money) == 1 && len(q.money) == 1 {
 			for _, k := range sortedKeys(p.money) {
 				if value, ok := q.money[k]; ok {
 					add(k, metric{p.money[k], 1, 1}, metric{value, 1, 1})

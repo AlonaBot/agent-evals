@@ -19,8 +19,10 @@ import (
 
 // Input 的版本表由维护者核对 tag 后提供。Results 只在导入阶段读取。
 type Input struct {
-	Releases map[string]string `json:"releases"`
-	Batches  []Import          `json:"batches"`
+	// CatalogRoot 仅用于新批次核对，默认从当前工作目录加载题库。
+	CatalogRoot string            `json:"-"`
+	Releases    map[string]string `json:"releases"`
+	Batches     []Import          `json:"batches"`
 }
 
 // Import 将私有判分结果与按尝试 ID 审核的公开摘要分开。
@@ -146,26 +148,8 @@ func versionOrder(a, b string) int {
 	return 0
 }
 
-// deliveryV1 固定历史验收集，题库升级后仍按当时的版本复算。集成测试核对 Catalog.Expand。
-func deliveryV1() []schema.Attempt {
-	var plan []schema.Attempt
-	for _, entry := range []struct {
-		question, scene string
-		repeats         int
-	}{
-		{"resend", "pair", 3}, {"only", "pair", 3}, {"three", "trio", 3},
-		{"named", "trio", 1}, {"recall", "recall", 1}, {"edit", "edit", 1},
-		{"list", "folder", 1}, {"find", "folder", 1}, {"delete", "cleanup", 1},
-	} {
-		for i := range entry.repeats {
-			plan = append(plan, schema.Attempt{CaseID: "delivery-" + entry.question, CaseVersion: "1", ScenarioID: "delivery-" + entry.scene, ScenarioVersion: "1", Variant: "fixed", Repeat: i + 1})
-		}
-	}
-	return plan
-}
-
 func (b Meta) acceptance() bool {
-	return b.Scope == "full" && b.Suite == "delivery" && b.SuiteVersion == "1"
+	return b.Scope == "full" && b.Suite == "delivery"
 }
 
 var deliveryFocus = []string{"delivery-only", "delivery-resend", "delivery-three"}
@@ -228,8 +212,22 @@ func (b Batch) validate() error {
 		}
 		slots[p] = true
 	}
-	if b.acceptance() && (!slices.Equal(b.Focus, deliveryFocus) || !slices.Equal(b.Plan, deliveryV1())) {
-		return fmt.Errorf("plan does not match delivery@1 fixed acceptance suite")
+	if b.acceptance() {
+		counts := map[string]int{}
+		for _, p := range b.Plan {
+			counts[p.CaseID]++
+			if p.Repeat != counts[p.CaseID] {
+				return fmt.Errorf("invalid delivery repeat for %q", p.CaseID)
+			}
+		}
+		if !slices.Equal(b.Focus, deliveryFocus) || len(counts) != 9 || len(b.Plan) != 15 {
+			return fmt.Errorf("invalid delivery acceptance plan")
+		}
+		for _, id := range b.Focus {
+			if counts[id] != 3 {
+				return fmt.Errorf("expected three attempts for %q", id)
+			}
+		}
 	}
 	for _, id := range b.Focus {
 		if !slices.ContainsFunc(b.Plan, func(p schema.Attempt) bool { return p.CaseID == id }) {
@@ -330,7 +328,26 @@ func Generate(root string, in Input, check bool) error {
 		tags[commit] = tag
 		group(series(tag)).Releases[tag] = commit
 	}
+	// 仅导入时核对当前题库，历史批次使用归档中的版本和计划。
+	var delivery []schema.Attempt
+	var suiteVersion string
 	for _, imp := range in.Batches {
+		if imp.acceptance() {
+			if delivery == nil {
+				catalog, err := schema.Load(in.CatalogRoot)
+				if err != nil {
+					return err
+				}
+				delivery, err = catalog.Expand(imp.Suite)
+				if err != nil {
+					return err
+				}
+				suiteVersion = catalog.Suites[imp.Suite].Version
+			}
+			if imp.SuiteVersion != suiteVersion || !slices.Equal(imp.Plan, delivery) {
+				return fmt.Errorf("batch %s: plan does not match delivery@%s", imp.ID, suiteVersion)
+			}
+		}
 		b, err := project(imp)
 		if err != nil {
 			return err

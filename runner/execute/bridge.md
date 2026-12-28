@@ -18,7 +18,7 @@ func Simulate(t *testing.T, p *sdk.Plugin, config string, s schema.Scenario, inp
 
 ## 动态群友
 
-E4 将已经筛选的历史传给 `SimulatePeer(t *testing.T, participant schema.Participant, history []schema.Message) schema.Message`。每次独立构造上下文，只传当前群友的身份、目标、允许动作和可见历史。返回值的 `Sender` 固定为 `participant.ID`，E4 分配 `ID` 并校验消息段、引用对象和动作权限。群友通过同一宿主、模型和请求预算调用，费用归为 `participant`。`replay` 数组按当轮 Agent 和群友的实际请求顺序交替消费，每个群友响应是一个 delta，例如
+E4 将已经筛选的历史传给 `SimulatePeer(participant schema.Participant, history []schema.Message) (schema.Message, error)`。每次独立构造上下文，只传当前群友的身份、目标、允许动作和可见历史。返回值的 `Sender` 固定为 `participant.ID`，E4 分配 `ID` 并校验消息段、引用对象和动作权限。群友通过同一宿主、模型和请求预算调用，费用归为 `participant`。`replay` 数组按当轮 Agent 和群友的实际请求顺序交替消费，每个群友响应是一个 delta，例如
 
 ```json
 {"content":"{\"message\":[{\"type\":\"mention\",\"target\":\"bot\"},{\"type\":\"text\",\"text\":\"是小周那张。\"}]}"}

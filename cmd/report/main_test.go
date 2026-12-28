@@ -15,7 +15,8 @@ import (
 
 // TestDeliveryArchive 使用实际选题和合成判分，核对批次目录到公开归档的完整路径。
 func TestDeliveryArchive(t *testing.T) {
-	catalog, err := schema.Load("../..")
+	t.Chdir("../..")
+	catalog, err := schema.Load(".")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,7 +38,7 @@ func TestDeliveryArchive(t *testing.T) {
 	}
 	agent := strings.Repeat("a", 40)
 	core := strings.Repeat("c", 40)
-	save("manifest.json", map[string]any{"build": map[string]any{"agent": map[string]string{"commit": agent, "changes": "SECRET"}, "core": map[string]string{"commit": core}, "simulation": map[string]string{"commit": strings.Repeat("e", 40)}, "sdk": "/Users/SECRET"}, "suite": "delivery", "suite_version": "1", "plan": plan, "model": map[string]string{"model": "provider/offline", "persona": "SECRET", "protocol": "openai"}, "offline": true, "baseline": true})
+	save("manifest.json", map[string]any{"build": map[string]any{"agent": map[string]string{"commit": agent, "changes": "SECRET"}, "core": map[string]string{"commit": core}, "simulation": map[string]string{"commit": strings.Repeat("e", 40)}, "sdk": "/Users/SECRET"}, "suite": "delivery", "suite_version": catalog.Suites["delivery"].Version, "plan": plan, "model": map[string]string{"model": "provider/offline", "persona": "SECRET", "protocol": "openai"}, "offline": true, "baseline": true})
 	var results []schema.Result
 	for i, p := range plan {
 		results = append(results, schema.Result{Format: schema.Version, Attempt: p, BatchID: filepath.Base(dir), AttemptID: fmt.Sprintf("attempt-%03d", i+1), Status: schema.Passed, Reason: "SECRET"})
@@ -69,5 +70,17 @@ func TestDeliveryArchive(t *testing.T) {
 		if strings.Contains(string(data), "SECRET") || !strings.Contains(string(data), "unsupported") {
 			t.Fatal(name)
 		}
+	}
+}
+
+func TestLiveManifestRequiresModelStage(t *testing.T) {
+	dir := t.TempDir()
+	for name, data := range map[string]string{"manifest.json": `{"offline":false}`, "results.json": "[]"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(data), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := loadBatch(dir, &report.Import{Meta: report.Meta{Stage: "framework"}}); err == nil {
+		t.Fatal("live model imported as framework replay")
 	}
 }

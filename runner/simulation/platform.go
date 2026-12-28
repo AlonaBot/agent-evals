@@ -23,6 +23,7 @@ type Platform struct {
 	messageRef func(string) string
 	assets     fs.FS
 	history    []schema.Message
+	recipients map[string]string
 	files      []schema.File
 	media      map[string]map[int][]byte
 	sequence   int
@@ -41,6 +42,9 @@ func New(s schema.Scenario, assets fs.FS) (*Platform, error) {
 // NewWithFixtures 接受挂载的素材目录和由宿主绑定到当前群的句柄生成函数。
 func NewWithFixtures(s schema.Scenario, assets fs.FS, messageRef func(string) string) (*Platform, error) {
 	p := &Platform{scenario: s, messageRef: messageRef, assets: assets, files: slices.Clone(s.Files), media: map[string]map[int][]byte{}}
+	if s.Group == "" {
+		p.recipients = make(map[string]string)
+	}
 	for _, m := range s.History {
 		if err := p.Submit(m); err != nil {
 			return nil, err
@@ -75,7 +79,7 @@ func (p *Platform) Submit(m schema.Message) error {
 	}
 	data := map[int][]byte{}
 	for i, s := range m.Message {
-		if s.Type == "quote" && p.index(s.Target) < 0 {
+		if s.Type == "quote" && !p.canQuote(m.Sender, s.Target) {
 			return fmt.Errorf("unknown quote %q", s.Target)
 		}
 		if s.Fixture != "" {
@@ -98,13 +102,38 @@ func (p *Platform) index(id string) int {
 	return slices.IndexFunc(p.history, func(m schema.Message) bool { return m.ID == id })
 }
 
+// inChat 按私聊对端区分入站消息和机器人投递。调用方持有 mu。
+func (p *Platform) inChat(m schema.Message, user string) bool {
+	if p.scenario.Group != "" {
+		return true
+	}
+	if to, ok := p.recipients[m.ID]; ok {
+		return to == user
+	}
+	return m.Sender == user
+}
+
+func (p *Platform) canQuote(user, id string) bool {
+	i := p.index(id)
+	return i >= 0 && p.inChat(p.history[i], user)
+}
+
 // History 返回当前时点可查询的消息快照。
 func (p *Platform) History() []schema.Message {
+	return p.HistoryFor("")
+}
+
+// HistoryFor 返回指定用户所在会话的快照，空用户用于查看本轮全部记录。
+func (p *Platform) HistoryFor(user string) []schema.Message {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	h := slices.Clone(p.history)
-	for i := range h {
-		h[i].Message = slices.Clone(h[i].Message)
+	var h []schema.Message
+	for _, m := range p.history {
+		if user != "" && !p.inChat(m, user) {
+			continue
+		}
+		m.Message = slices.Clone(m.Message)
+		h = append(h, m)
 	}
 	return h
 }
@@ -148,6 +177,7 @@ func (p *Platform) Change(op, id, text string) error {
 	switch op {
 	case "delete":
 		p.history = slices.Delete(p.history, i, i+1)
+		delete(p.recipients, id)
 	case "edit":
 		if text == "" {
 			return errors.New("empty edit")
@@ -314,10 +344,23 @@ func (p *Platform) Action(name string, params json.RawMessage) (json.RawMessage,
 
 // Deliver 以成功回执的 ID 立即登记出站，后续同轮查询、编辑和撤回都可见。
 func (p *Platform) Deliver(m schema.Message, media map[int][]byte) error {
+	return p.DeliverTo("", m, media)
+}
+
+// DeliverTo 按私聊收件人登记机器人回复及其引用。
+func (p *Platform) DeliverTo(user string, m schema.Message, media map[int][]byte) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if m.ID == "" || p.index(m.ID) >= 0 {
 		return fmt.Errorf("invalid or duplicate delivery %q", m.ID)
+	}
+	if p.scenario.Group == "" {
+		for _, part := range m.Message {
+			if part.Type == "quote" && !p.canQuote(user, part.Target) {
+				return ErrDenied
+			}
+		}
+		p.recipients[m.ID] = user
 	}
 	m.Message = slices.Clone(m.Message)
 	p.history = append(p.history, m)

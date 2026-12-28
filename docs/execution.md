@@ -13,7 +13,7 @@ go run ./runner plan -suite delivery-dynamic
 
 `-root` 可替换题库和素材目录。过滤项取交集，标签匹配题目或场景。`-repeat 1` 选择第一次尝试，省略则保留全部重复。通用 `plan` 按题目和场景展开组合，保留变体和重复序号。普通题的 `estimated_initial_requests` 按输入条数相加。工具后续轮、动态群友、评审和重试会增加请求，未触发回复也可能减少请求。
 
-选中组合含模板题时，通用计划省略 `estimated_initial_requests`。按[迁移清单](migration.md)查 `case.extension`，从评测仓显式设置 `AGENT_DIR`，直接调用对应脚本的 `plan` 估算请求，授权后用同一脚本的 `run` 执行。以下 `-agent`、`-config` 和回放说明适用于 Go 执行器。
+模板题由 `case.extension` 选择脚本。`plan` 省略 `estimated_initial_requests` 时，加上 `-agent` 可取得脚本估算。模板题与普通题分开执行，模板使用[独立连接文件](migration.md#按题目选择执行模板)。以下回放配置和源码替换参数适用于普通题。
 
 在仓库外建私有目录，将下列示例中的 `$d` 设为该目录，`$d/check.json` 为仅所有者可读写的配置。先跑锁定依赖，再跑本地 Core。
 

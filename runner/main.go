@@ -11,6 +11,7 @@ import (
 	"slices"
 
 	"github.com/AlonaBot/agent-evals/runner/execute"
+	"github.com/AlonaBot/agent-evals/runner/legacy"
 	"github.com/AlonaBot/agent-evals/runner/schema"
 )
 
@@ -80,10 +81,7 @@ func run(ctx context.Context, args []string) error {
 			continue
 		}
 		plan = append(plan, a)
-		if q.Extension == "legacy-live" || q.Extension == "legacy-roleplay" {
-			if args[0] == "run" {
-				return fmt.Errorf("case %q requires the %s template, see docs/migration.md", q.ID, q.Extension)
-			}
+		if legacy.IsTemplate(q.Extension) {
 			requests = nil
 		} else if requests != nil {
 			*requests += len(q.Input)
@@ -91,6 +89,15 @@ func run(ctx context.Context, args []string) error {
 	}
 	if len(plan) == 0 {
 		return fmt.Errorf("empty selection")
+	}
+	if requests == nil && (args[0] == "run" || agent.Path != "") {
+		if core != (execute.Target{}) || agent.Repo != "" || agent.Revision != "" {
+			return fmt.Errorf("template scripts do not support -core, -core-repo, -core-rev, -agent-repo or -agent-rev")
+		}
+		if args[0] == "run" && (!*live || agent.Path == "" || *config == "" || *out == "") {
+			return fmt.Errorf("template run requires -live, -agent, -config and -out")
+		}
+		return legacy.Execute(ctx, c, plan, args[0], agent.Path, *config, *out)
 	}
 	if args[0] == "plan" {
 		return json.NewEncoder(os.Stdout).Encode(struct {

@@ -2,18 +2,20 @@ use strict;
 use warnings;
 use JSON::PP;
 my ($mode,$dir,$repeat)=@ARGV;
+my $start=$ENV{LIVE_ATTEMPT_START} || 1;
+my $original=$start==1 ? 1 : 0;
 open my $plan,'<',"$dir/plan" or die $!;
 my ($target,$judge,$turns)=(0,0,0);
 while (<$plan>) {
     next unless / plan (\S+) ~(\d+)/;
     my ($id,$count)=($1,$2);
-    my $n=$id =~ /-original$/ ? 1 : $repeat;
+    my $n=$id =~ /-original$/ ? $original : $repeat;
     $target+=$n*$count;
     $judge+=$n;
     $turns+=$n*($count-($id =~ /-task/ ? 3 : 0));
 }
 if ($mode eq 'plan') {
-    print "attempts=$repeat original=1 turns=$turns target_requests=$target judge_requests=$judge\n";
+    print "attempts=$repeat original=$original turns=$turns target_requests=$target judge_requests=$judge\n";
     if (defined $ENV{ROLE_COST} || defined $ENV{JUDGE_COST}) {
         for (qw(ROLE_COST JUDGE_COST)) {
             defined $ENV{$_} && $ENV{$_} =~ /^\d+(?:\.\d+)?$/ or die "provide both average costs per request\n";
@@ -26,7 +28,7 @@ if ($mode eq 'plan') {
 # 只处理测试模板输出的结构化行，引用脱敏后原始日志的行号。
 binmode STDOUT, ':encoding(UTF-8)';
 my (%rates,%pairs,%checks,$complete,$requests,$judged);
-for my $attempt (1..$repeat) {
+for my $attempt ($start..$start+$repeat-1) {
     open my $log,'<',"$dir/$attempt.log" or die $!;
     my ($id,$model,$persona,$prompt,%lines,%written);
     my $line=0;

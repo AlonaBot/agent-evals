@@ -39,7 +39,7 @@ func cohort(b Batch) string {
 		}
 		return a.Repeat - b.Repeat
 	})
-	data, _ := json.Marshal([]any{b.conditions(), plan, b.Focus})
+	data, _ := json.Marshal([]any{b.conditions(), b.SuiteVersion, plan, b.Focus})
 	return string(data)
 }
 func render(groups map[string]*Archive, all map[string]Batch) map[string]string {
@@ -52,6 +52,7 @@ func render(groups map[string]*Archive, all map[string]Batch) map[string]string 
 		fmt.Fprintln(&index, "|系列|最新完整回归|通过 / 计划|待测补丁|\n|---|---|---:|---|")
 	}
 	cohorts := map[string][]Batch{}
+	bySuite := map[string][]Batch{}
 	for _, key := range slices.SortedFunc(maps.Keys(groups), versionOrder) {
 		ar := groups[key]
 		slices.SortFunc(ar.Batches, batchOrder)
@@ -78,8 +79,16 @@ func render(groups map[string]*Archive, all map[string]Batch) map[string]string 
 				}
 			}
 		}
+		// 题库升版后仍逐题比较相邻系列，趋势只使用完整计划相同的批次。
 		for k, v := range representatives {
 			cohorts[k] = append(cohorts[k], v)
+			key := strings.Join(v.conditions(), "\n")
+			points := bySuite[key]
+			if len(points) == 0 || series(points[len(points)-1].Tag) != series(v.Tag) {
+				bySuite[key] = append(points, v)
+			} else if newer(v, points[len(points)-1]) {
+				points[len(points)-1] = v
+			}
 		}
 		var pending []string
 		for _, tag := range slices.SortedFunc(maps.Keys(ar.Releases), versionOrder) {
@@ -94,6 +103,10 @@ func render(groups map[string]*Archive, all map[string]Batch) map[string]string 
 			result = s.String()
 			fmt.Fprintf(&page, "%s 的完整回归通过 %s，%s。", name, s, latest.conclusion())
 			base := all[latest.Baseline]
+			if latest.Retest != "" {
+				base = all[latest.Retest]
+				fmt.Fprintf(&page, "本次为复测，原批次 %s 的结论为「%s」。", link(base), base.conclusion())
+			}
 			if base.ID == "" {
 				for _, prev := range ar.Batches {
 					if prev.ID == latest.ID {
@@ -131,17 +144,17 @@ func render(groups map[string]*Archive, all map[string]Batch) map[string]string 
 		for _, b := range ar.Batches {
 			detail(&page, b)
 			if b.Retest != "" {
-				fmt.Fprintf(&page, "\n复测来源为 %s。\n", link(all[b.Retest]))
+				fmt.Fprintf(&page, "\n复测来源为 %s，原结论为「%s」。\n", link(all[b.Retest]), all[b.Retest].conclusion())
 			}
 			if b.Scope == "dynamic" {
 				continue
 			}
 			k := b.Suite + "/" + b.Stage
 			l := previous[k]
-			if b.Baseline != "" {
-				l = all[b.Baseline]
-			} else if b.Retest != "" {
+			if b.Retest != "" {
 				l = all[b.Retest]
+			} else if b.Baseline != "" {
+				l = all[b.Baseline]
 			}
 			if l.ID != "" {
 				compare(&page, l, b, files)
@@ -173,13 +186,26 @@ func render(groups map[string]*Archive, all map[string]Batch) map[string]string 
 			fmt.Fprintf(&index, "|%s|%s|\n", strings.ReplaceAll(link(pt), "(../", "("), s)
 		}
 		for i := 1; i < len(points); i++ {
-			var comparison strings.Builder
-			compare(&comparison, points[i-1], points[i], files)
-			index.WriteString(strings.ReplaceAll(strings.ReplaceAll(comparison.String(), "(../", "("), "](charts/", "]("+series(points[i].Tag)+"/charts/"))
+			compareIndex(&index, points[i-1], points[i], files)
+		}
+	}
+	for _, key := range sortedKeys(bySuite) {
+		points := bySuite[key]
+		for i := 1; i < len(points); i++ {
+			l, r := points[i-1], points[i]
+			if cohort(l) != cohort(r) {
+				fmt.Fprintf(&index, "\n## %s · %s · %s · %s · 计划变化\n", r.Suite, r.Stage, r.Model, r.Persona)
+				compareIndex(&index, l, r, files)
+			}
 		}
 	}
 	files["README.md"] = index.String()
 	return files
+}
+func compareIndex(index *strings.Builder, l, r Batch, files map[string]string) {
+	var comparison strings.Builder
+	compare(&comparison, l, r, files)
+	index.WriteString(strings.ReplaceAll(strings.ReplaceAll(comparison.String(), "](../", "]("), "](charts/", "]("+series(r.Tag)+"/charts/"))
 }
 func scene(rows []Attempt) string {
 	for _, a := range rows {
@@ -200,6 +226,10 @@ func summary(out *strings.Builder, l, b Batch) {
 			if f != "稳定通过" {
 				findings[f] = append(findings[f], scene(rows))
 			}
+		} else if s.unsupported > 0 {
+			findings["缺少能力"] = append(findings["缺少能力"], scene(rows))
+		} else if !s.complete() {
+			findings["未完成"] = append(findings["未完成"], scene(rows))
 		} else if s.passed < s.planned {
 			findings["仍有失败"] = append(findings["仍有失败"], scene(rows))
 		}
@@ -216,15 +246,15 @@ func summary(out *strings.Builder, l, b Batch) {
 func detail(out *strings.Builder, b Batch) {
 	s, f, r := b.scores()
 	fmt.Fprintf(out, "\n<a id=\"batch-%s\"></a>\n\n## %s · %s · %s\n\n%s。计划 %d，实跑 %d，有效 %d，能力缺失 %d。\n\n", b.ID, version(b), b.ID, b.Scope, b.conclusion(), s.planned, s.ran, s.valid, s.unsupported)
-	if b.acceptance() {
+	if b.acceptance() && !b.IsBaseline && b.Stage != "platform" {
 		fmt.Fprintln(out, "|项目|实测|要求|结论|\n|---|---:|---:|---|")
 		for _, v := range []struct {
 			title string
 			s     score
 			min   int
-		}{{"重点", f, 9}, {"其他", r, 5}} {
+		}{{"重点", f, 9}, {"其他", r, b.otherMinimum()}} {
 			status := "通过"
-			if v.s.unsupported > 0 && !b.IsBaseline {
+			if v.s.unsupported > 0 {
 				status = "失败"
 			} else if !v.s.complete() {
 				status = "未完成"
@@ -259,8 +289,12 @@ func detail(out *strings.Builder, b Batch) {
 	e := b.metrics(b.Attempts)
 	fmt.Fprintf(out, "\n模型调用 %s，工具调用 %s。端到端平均耗时 %s ms，P50 为 %s ms，P95 为 %s ms，覆盖 %d/%d 个任务。\n\n", e.calls[0].text(), e.calls[1].text(), e.mean(), e.percentile(.5), e.percentile(.95), len(e.durations), e.tasks)
 	fmt.Fprintln(out, "|角色|输入|输出|缓存|推理|费用与记录覆盖|\n|---|---:|---:|---:|---:|---|")
+	tasks := e.tasks
+	if !e.coverage.full() {
+		tasks = 0
+	}
 	row := func(name string, u usage) {
-		fmt.Fprintf(out, "|%s|%s|%s|%s|%s|%s|\n", name, u.tokens[0].text(), u.tokens[1].text(), u.tokens[2].text(), u.tokens[3].text(), u.cost(e.tasks))
+		fmt.Fprintf(out, "|%s|%s|%s|%s|%s|%s|\n", name, u.tokens[0].text(), u.tokens[1].text(), u.tokens[2].text(), u.tokens[3].text(), u.cost(tasks))
 	}
 	row("全部", e.usage)
 	for _, role := range sortedKeys(e.roles) {

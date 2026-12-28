@@ -172,16 +172,16 @@ func validateScenario(s Scenario, root *os.Root) error {
 	return err
 }
 
-func messages(s Scenario, history, input []Message, root *os.Root) (map[string][]Segment, error) {
-	seen := map[string][]Segment{}
+func messages(s Scenario, history, input []Message, root *os.Root) (map[string]Message, error) {
+	seen := map[string]Message{}
 	for _, m := range history {
-		seen[m.ID] = m.Message
+		seen[m.ID] = m
 	}
 	member := func(id string) bool {
 		return slices.ContainsFunc(s.Participants, func(p Participant) bool { return p.ID == id })
 	}
 	for _, m := range input {
-		if m.ID == "" || seen[m.ID] != nil || !member(m.Sender) || len(m.Message) == 0 {
+		if m.ID == "" || seen[m.ID].ID != "" || !member(m.Sender) || len(m.Message) == 0 {
 			return nil, fmt.Errorf("invalid or duplicate message %q from %q", m.ID, m.Sender)
 		}
 		for i, seg := range m.Message {
@@ -198,7 +198,7 @@ func messages(s Scenario, history, input []Message, root *os.Root) (map[string][
 					continue
 				}
 			case "quote":
-				if seen[seg.Target] != nil {
+				if target, ok := seen[seg.Target]; ok && (s.Group != "" || target.Sender == m.Sender) {
 					continue
 				}
 			case "image", "video", "audio", "file":
@@ -209,7 +209,7 @@ func messages(s Scenario, history, input []Message, root *os.Root) (map[string][
 			}
 			return nil, fmt.Errorf("message %q segment %d: invalid %q or target %q", m.ID, i, seg.Type, seg.Target)
 		}
-		seen[m.ID] = m.Message
+		seen[m.ID] = m
 	}
 	return seen, nil
 }
@@ -222,7 +222,7 @@ func (c *Catalog) validateCase(q Case, root *os.Root) error {
 		return fmt.Errorf("ordinary case requires input and grading criteria")
 	}
 	switch q.Extension {
-	case "", "legacy-live", "legacy-roleplay", "steer-v1", "compression-v1", "callback-v1":
+	case "", "legacy-live", "legacy-roleplay", "steer-v1", "compression-v1", "callback-v1", "single-effect-v1":
 	default:
 		return fmt.Errorf("unknown extension %q", q.Extension)
 	}
@@ -264,7 +264,7 @@ func (c *Catalog) validateCase(q Case, root *os.Root) error {
 					return fmt.Errorf("invalid %s source or value", r.Type)
 				}
 			case "media":
-				parts := ms[r.Source]
+				parts := ms[r.Source].Message
 				if r.Segment >= len(parts) || parts[r.Segment].Fixture == "" {
 					return fmt.Errorf("scenario %q: invalid source %q segment %d", id, r.Source, r.Segment)
 				}

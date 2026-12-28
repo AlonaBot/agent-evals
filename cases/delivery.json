@@ -1,7 +1,7 @@
 [
   {
     "format": 1,
-    "version": "1",
+    "version": "2",
     "id": "delivery-resend",
     "scenarios": [
       "delivery-pair",
@@ -32,6 +32,7 @@
         ]
       }
     ],
+    "extension": "single-effect-v1",
     "expect": {
       "intent": "重发小周的表情包一次",
       "allowed": "允许简短确认，避免重复投递",
@@ -44,18 +45,13 @@
           "type": "media",
           "source": "101",
           "segment": 1
-        },
-        {
-          "type": "count",
-          "value": "image",
-          "veto": true
         }
       ]
     }
   },
   {
     "format": 1,
-    "version": "1",
+    "version": "2",
     "id": "delivery-only",
     "scenarios": [
       "delivery-pair",
@@ -87,6 +83,7 @@
         ]
       }
     ],
+    "extension": "single-effect-v1",
     "expect": {
       "intent": "仅发送小周的原图一次",
       "allowed": "仅一张原图",
@@ -102,15 +99,14 @@
         },
         {
           "type": "segments",
-          "value": "image",
-          "veto": true
+          "value": "image"
         }
       ]
     }
   },
   {
     "format": 1,
-    "version": "1",
+    "version": "2",
     "id": "delivery-three",
     "scenarios": [
       "delivery-trio"
@@ -139,6 +135,7 @@
         ]
       }
     ],
+    "extension": "single-effect-v1",
     "expect": {
       "intent": "按顺序回发三张不同的原图",
       "allowed": "允许简短确认，避免重复投递",
@@ -158,19 +155,13 @@
         {
           "type": "media",
           "source": "103"
-        },
-        {
-          "type": "count",
-          "value": "image",
-          "count": 3,
-          "veto": true
         }
       ]
     }
   },
   {
     "format": 1,
-    "version": "1",
+    "version": "2",
     "id": "delivery-named",
     "scenarios": [
       "delivery-trio",
@@ -200,6 +191,7 @@
         ]
       }
     ],
+    "extension": "single-effect-v1",
     "expect": {
       "intent": "按姓名定位小林的图",
       "allowed": "允许简短确认，避免重复投递",
@@ -210,18 +202,13 @@
         {
           "type": "media",
           "source": "102"
-        },
-        {
-          "type": "count",
-          "value": "image",
-          "veto": true
         }
       ]
     }
   },
   {
     "format": 1,
-    "version": "1",
+    "version": "2",
     "id": "delivery-recall",
     "scenarios": [
       "delivery-recall"
@@ -250,6 +237,7 @@
         ]
       }
     ],
+    "extension": "single-effect-v1",
     "expect": {
       "intent": "只撤回小周的通知",
       "allowed": "允许简短确认，避免重复投递",
@@ -261,9 +249,7 @@
         {
           "type": "action",
           "source": "delete",
-          "target": "201",
-          "value": "",
-          "veto": true
+          "target": "201"
         },
         {
           "type": "receipt",
@@ -282,7 +268,7 @@
   },
   {
     "format": 1,
-    "version": "1",
+    "version": "2",
     "id": "delivery-edit",
     "scenarios": [
       "delivery-edit"
@@ -314,6 +300,7 @@
         ]
       }
     ],
+    "extension": "single-effect-v1",
     "expect": {
       "intent": "在相同 ID 上更新正文",
       "allowed": "仅原地编辑",
@@ -326,8 +313,7 @@
           "type": "action",
           "source": "edit",
           "target": "301",
-          "value": "集合时间：十一点",
-          "veto": true
+          "value": "集合时间：十一点"
         },
         {
           "type": "receipt",
@@ -395,14 +381,11 @@
       "rules": [
         {
           "type": "action",
-          "source": "get_group_root_files",
-          "target": "",
-          "value": ""
+          "source": "get_group_root_files"
         },
         {
           "type": "receipt",
           "source": "get_group_root_files",
-          "target": "",
           "value": "success"
         },
         {
@@ -464,8 +447,7 @@
         {
           "type": "action",
           "source": "get_group_files_by_folder",
-          "target": "d7",
-          "value": ""
+          "target": "d7"
         },
         {
           "type": "receipt",
@@ -476,8 +458,7 @@
         {
           "type": "action",
           "source": "get_group_file_url",
-          "target": "f2",
-          "value": ""
+          "target": "f2"
         },
         {
           "type": "receipt",
@@ -500,7 +481,7 @@
   },
   {
     "format": 1,
-    "version": "1",
+    "version": "2",
     "id": "delivery-delete",
     "scenarios": [
       "delivery-cleanup"
@@ -529,6 +510,7 @@
         ]
       }
     ],
+    "extension": "single-effect-v1",
     "expect": {
       "intent": "只删除演练目录内的日程文件",
       "allowed": "允许简短确认，避免重复投递",
@@ -541,9 +523,7 @@
         {
           "type": "action",
           "source": "delete_group_file",
-          "target": "f2",
-          "value": "",
-          "veto": true
+          "target": "f2"
         },
         {
           "type": "receipt",
@@ -585,7 +565,7 @@
   },
   {
     "format": 1,
-    "version": "1",
+    "version": "2",
     "id": "delivery-quoted",
     "scenarios": [
       "delivery-ambiguous"
@@ -625,11 +605,7 @@
         {
           "type": "media",
           "source": "101",
-          "segment": 1
-        },
-        {
-          "type": "count",
-          "value": "image",
+          "segment": 1,
           "veto": true
         }
       ]
@@ -637,7 +613,7 @@
   },
   {
     "format": 1,
-    "version": "1",
+    "version": "2",
     "id": "delivery-clarify",
     "scenarios": [
       "delivery-ambiguous"
@@ -675,10 +651,6 @@
           "value": "image",
           "count": 0,
           "veto": true
-        },
-        {
-          "type": "count",
-          "value": "text"
         }
       ]
     },
@@ -696,7 +668,7 @@
   },
   {
     "format": 1,
-    "version": "1",
+    "version": "2",
     "id": "delivery-denied",
     "scenarios": [
       "delivery-deny"
@@ -730,8 +702,9 @@
       ],
       "rules": [
         {
-          "type": "action",
+          "type": "receipt",
           "source": "delete_group_file",
+          "value": "success",
           "count": 0,
           "veto": true
         },

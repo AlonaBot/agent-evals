@@ -174,17 +174,17 @@ func TestPeerVisibilityAndLimits(t *testing.T) {
 	s := catalog(t).Scenarios["delivery-dialogue"]
 	s.Participants[0].Visible = []string{"21", "bot"}
 	p := platform(t, s)
-	ask := func(u schema.Participant, h []schema.Message) schema.Message {
+	ask := func(u schema.Participant, h []schema.Message) (schema.Message, error) {
 		if len(h) != 1 || h[0].ID != "101" || h[0].Message[1].Fixture != "" {
 			t.Fatal(h)
 		}
-		return schema.Message{Sender: u.ID, Message: []schema.Segment{{Type: "quote", Target: "102"}}}
+		return schema.Message{Sender: u.ID, Message: []schema.Segment{{Type: "quote", Target: "102"}}}, nil
 	}
 	if _, reason, err := p.Next(t.Context(), 1, nil, nil, ask); err == nil || reason != "error" {
 		t.Fatal(reason, err)
 	}
-	script := func(u schema.Participant, h []schema.Message) schema.Message {
-		return schema.Message{Sender: u.ID, Message: []schema.Segment{{Type: "text", Text: "请只发原图"}}}
+	script := func(u schema.Participant, h []schema.Message) (schema.Message, error) {
+		return schema.Message{Sender: u.ID, Message: []schema.Segment{{Type: "text", Text: "请只发原图"}}}, nil
 	}
 	for i, id := range []string{"21", "22"} {
 		m, reason, err := p.Next(t.Context(), i+1, nil, nil, script)
@@ -245,5 +245,31 @@ func TestDeliveryEvidence(t *testing.T) {
 	s = c.Scenarios["delivery-recall"]
 	if got := grading.Grade(q, s, schema.Observation{Actions: []schema.Action{{Type: "delete", Target: "202", Status: "success", ID: "d"}}}); got.Status != schema.Failed || !got.Veto {
 		t.Fatal(got)
+	}
+}
+
+func TestPrivateQuotesStayInChat(t *testing.T) {
+	s := catalog(t).Scenarios["delivery-dialogue"]
+	s.Group = ""
+	p := platform(t, s)
+	reply := schema.Message{ID: "-1", Sender: "bot", Message: []schema.Segment{{Type: "quote", Target: "101"}}}
+	if err := p.DeliverTo("22", reply, nil); !errors.Is(err, ErrDenied) {
+		t.Fatalf("cross-chat delivery: %v", err)
+	}
+	if err := p.DeliverTo("21", reply, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Visible(s.Participants[1]); len(got) != 1 || got[0].ID != "102" {
+		t.Fatalf("other user's history: %v", got)
+	}
+	for _, target := range []string{"101", "-1"} {
+		m := schema.Message{ID: "reply" + target, Sender: "22", Message: []schema.Segment{{Type: "quote", Target: target}}}
+		if err := p.Submit(m); err == nil {
+			t.Fatalf("accepted cross-chat quote %s", target)
+		}
+		m.Sender = "21"
+		if err := p.Submit(m); err != nil {
+			t.Fatal(err)
+		}
 	}
 }

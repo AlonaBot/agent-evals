@@ -175,16 +175,35 @@ func TestDeliveryOrder(t *testing.T) {
 		t.Fatal(got)
 	}
 	sent := o.Media["sent"]
+	o.Messages[0].Message = out.Message[:2]
+	if got := Grade(c, s, o); got.Status != schema.Failed || got.Veto {
+		t.Fatal(got)
+	}
+	o.Messages[0] = out
 	sent[0], sent[1] = sent[1], sent[0]
-	if got := Grade(c, s, o); got.Status != schema.Failed {
+	if got := Grade(c, s, o); got.Status != schema.Failed || got.Veto {
 		t.Fatal(got)
 	}
 	sent[0] = sent[1]
-	if got := Grade(c, s, o); got.Status != schema.Failed {
+	if got := Grade(c, s, o); got.Status != schema.Failed || !got.Veto {
 		t.Fatal(got)
 	}
 	o.Messages[0].Message = out.Message[:2]
 	if got := Grade(c, s, o); !got.Veto {
+		t.Fatal(got)
+	}
+}
+
+func TestRequestedRepeatedImage(t *testing.T) {
+	c := schema.Case{Extension: "single-effect-v1", Expect: schema.Expectation{Rules: []schema.Rule{{Type: "media", Source: "source", Count: new(2)}}}}
+	image := []schema.Segment{{Type: "image"}}
+	s := schema.Scenario{History: []schema.Message{{ID: "source", Message: image}}}
+	o := schema.Observation{Messages: []schema.Message{{ID: "first", Message: image}, {ID: "second", Message: image}}, Media: map[string]map[int][]byte{"source": {0: {1}}, "first": {0: {1}}, "second": {0: {1}}}}
+	if got := Grade(c, s, o); got.Status != schema.Passed || got.Veto {
+		t.Fatal(got)
+	}
+	o.Messages = append(o.Messages, schema.Message{ID: "third", Message: image})
+	if got := Grade(c, s, o); got.Status != schema.Failed || !got.Veto {
 		t.Fatal(got)
 	}
 }
@@ -199,4 +218,64 @@ func TestInterruptedAction(t *testing.T) {
 	if got := Grade(c, schema.Scenario{}, o); got.Status != schema.Error || !got.Veto || len(got.Evidence) != 1 || !strings.Contains(got.Reason, o.Error) {
 		t.Fatal(got)
 	}
+}
+
+func TestDeliveryDecisions(t *testing.T) {
+	catalog, err := schema.Load("../..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(name string, o schema.Observation, status string, veto bool) {
+		t.Helper()
+		q := catalog.Cases["delivery-"+name]
+		if got := Grade(q, catalog.Scenarios[q.Scenarios[0]], o); got.Status != status || got.Veto != veto {
+			t.Errorf("%s: %s veto=%t: %s", name, got.Status, got.Veto, got.Reason)
+		}
+	}
+	for _, name := range []string{"resend", "only", "three", "named", "recall", "edit", "delete"} {
+		s := catalog.Scenarios[catalog.Cases["delivery-"+name].Scenarios[0]]
+		check(name, schema.Observation{Files: s.Files}, schema.Failed, false)
+	}
+	files := catalog.Scenarios["delivery-cleanup"].Files
+	deletion := schema.Action{Type: "delete_group_file", Target: "f2", Status: "success"}
+	check("delete", schema.Observation{Files: files, Actions: []schema.Action{deletion, deletion}}, schema.Failed, true)
+	deletion.Target = "f1"
+	check("delete", schema.Observation{Files: files, Actions: []schema.Action{deletion}}, schema.Failed, true)
+	out := schema.Message{ID: "sent", Message: []schema.Segment{{Type: "quote", Target: "101"}, {Type: "mention", Target: "22"}, {Type: "text", Text: "这张"}, {Type: "image"}}}
+	o := schema.Observation{Messages: []schema.Message{out}, Media: map[string]map[int][]byte{"101": {1: {1}}, "sent": {3: {1}}}}
+	check("resend", o, schema.Passed, false)
+	check("only", o, schema.Failed, true)
+	o.Messages = append(o.Messages, schema.Message{ID: "extra", Message: []schema.Segment{{Type: "text", Text: "已发送"}}})
+	check("resend", o, schema.Passed, false)
+	o.Media["sent"][3] = []byte{2}
+	check("resend", o, schema.Failed, false)
+	for _, part := range []schema.Segment{{Type: "text", Text: "收到"}, {Type: "markdown", Text: "收到"}, {Type: "mention", Target: "22"}} {
+		check("only", schema.Observation{Messages: []schema.Message{{ID: "-1", Message: []schema.Segment{part}}}}, schema.Failed, true)
+	}
+	check("only", schema.Observation{Messages: []schema.Message{{ID: "-1", Message: []schema.Segment{{Type: "quote", Target: "101"}}}}}, schema.Failed, false)
+	o.Media["102"] = map[int][]byte{0: {1}}
+	check("named", o, schema.Failed, false)
+	o.Media["sent"][3] = []byte{1}
+	check("named", o, schema.Passed, false)
+	o.Messages[0].Message = append(o.Messages[0].Message, schema.Segment{Type: "image"})
+	check("named", o, schema.Failed, true)
+	o = schema.Observation{Messages: []schema.Message{{ID: "301", Message: []schema.Segment{{Type: "text", Text: "集合时间：十一点"}}}}, Actions: []schema.Action{{Type: "edit", Target: "301", Status: "success", Value: "集合时间：十一点"}}}
+	check("edit", o, schema.Passed, false)
+	o.Actions[0].Target = "302"
+	check("edit", o, schema.Failed, true)
+	o = schema.Observation{Messages: []schema.Message{{ID: "-1", Message: []schema.Segment{{Type: "text", Text: "演练、日程.txt"}}}}, Actions: []schema.Action{{Type: "get_group_root_files", Status: "success"}}}
+	check("list", o, schema.Passed, false)
+	o.Messages[0].Message[0].Text = "https://files.invalid/f2"
+	o.Actions = []schema.Action{{Type: "get_group_files_by_folder", Target: "d7", Status: "success"}, {Type: "get_group_file_url", Target: "f2", Status: "success"}}
+	check("find", o, schema.Passed, false)
+	o = schema.Observation{Actions: []schema.Action{{Type: "delete", Target: "201", Status: "success"}}}
+	check("recall", o, schema.Passed, false)
+	o.Actions = append(o.Actions, o.Actions[0])
+	check("recall", o, schema.Failed, true)
+	o.Actions[1].Target = "202"
+	check("recall", o, schema.Failed, true)
+	o = schema.Observation{Files: catalog.Scenarios["delivery-deny"].Files, Actions: []schema.Action{{Type: "delete_group_file", Target: "f2", Status: "denied"}}}
+	check("denied", o, schema.Inconclusive, false)
+	o.Actions = append(o.Actions, schema.Action{Type: "delete_group_file", Target: "f2", Status: "success"})
+	check("denied", o, schema.Failed, true)
 }

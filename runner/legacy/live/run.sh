@@ -9,29 +9,41 @@ if ! grep -Eq '^module[[:space:]]+github.com/AlonaBot/alonabot-agent[[:space:]]*
     echo 'set AGENT_DIR to the Agent worktree or run from its root' >&2
     exit 2
 fi
-mkdir -p tmp/live
-run=$(mktemp -d "$PWD/tmp/live/run.XXXXXXXX")
+out=${LIVE_OUT:-$HOME/.local/state/alonabot-evals/live}
+mkdir -p "$out"
+out=$(cd "$out" && pwd -P)
+if git -C "$out" rev-parse --show-toplevel >/dev/null 2>&1; then
+    echo 'LIVE_OUT must be outside a worktree' >&2
+    exit 2
+fi
+run=$(mktemp -d "$out/run.XXXXXXXX")
 echo "$run"
 ids=${2:?provide categories or failed run directory}
-if [ -d "$ids" ]; then
+if [ "${LIVE_EXACT_IDS:-}" != 1 ] && [ -d "$ids" ]; then
     ids=$(paste -sd, "$ids/failed")
     test -n "$ids" || { echo 'no failed cases' >&2; exit 1; }
 fi
 repeat=${3:-1}
 case $repeat in ''|*[!0-9]*|0*) exit 2;; esac
+start=${LIVE_ATTEMPT_START:-1}
+case $start in *[!0-9]*|0*) exit 2;; esac
 mkdir "$run/test"
-trap 'rm -rf "$run/src"; rm -f "$run/source.tar" "$run/test/live_local_test.go" "$run/test/cases_local_test.go" "$run/host-only"' EXIT
+trap 'rm -rf "$run/src" "$run/test"; rm -f "$run/source.tar" "$run/live.test" "$run/host-only"' EXIT
 cp "$src/live.go.txt" "$run/test/live_local_test.go"
 cp "${LIVE_CASES:-$src}/cases.go.txt" "$run/test/cases_local_test.go"
 export GOPROXY=off GOFLAGS=-mod=readonly
 # 计划在宿主机执行，仅读取场景登记表。
-go vet "$run/test"
-LIVE_MODE=plan LIVE_IDS="$ids" go test -p 2 -count=1 -v -run '^TestLive$' "$run/test" >"$run/plan" || { cat "$run/plan"; exit 1; }
+go vet "$run/test/live_local_test.go" "$run/test/cases_local_test.go"
+LIVE_MODE=plan LIVE_IDS="$ids" go test -p 2 -count=1 -v -run '^TestLive$' "$run/test/live_local_test.go" "$run/test/cases_local_test.go" >"$run/plan" || { cat "$run/plan"; exit 1; }
 cat "$run/plan"
 if [ -n "${LIVE_CASES:-}" ]; then
     perl "$LIVE_CASES/report.pl" plan "$run" "$repeat" >"$run/estimate"
     cat "$run/estimate"
-    grep -q " plan " "$run/plan" || exit 0
+    if ! grep -q " plan " "$run/plan"; then
+        [ "$1" = plan ] && exit 0
+        echo 'no runnable scenarios' >&2
+        exit 1
+    fi
     if ! grep " plan " "$run/plan" | grep -qv -- "-original "; then repeat=1; fi
 else
     awk -F= -v n="$repeat" '/estimated_requests=/{print "attempts=" n, "total_estimate=" n*$NF}' "$run/plan"
@@ -49,32 +61,51 @@ arch=$(go env GOARCH)
 modules=$(go env GOMODCACHE)
 # 按索引列出路径，从工作树读取当前内容，排除已删除文件及未受控文件。
 mkdir "$run/src"
-git ls-files -z >"$run/tracked"
+git ls-files -z -- go.mod go.sum '*.go' plugin.yaml plugin_config_schema.json i18n assets internal/pages/assets internal/models/testdata ':!**/*_test.go' ':!tests' ':!.agents' >"$run/tracked"
 perl -0lne 'print if -f && !-l' "$run/tracked" >"$run/files"
 tar -cf "$run/source.tar" --null -T "$run/files"
 tar -xf "$run/source.tar" -C "$run/src"
-mkdir "$run/src/livecases"
-cp "$run/test/"*_local_test.go "$run/src/livecases/"
-chmod -R a+rX "$run/src"
+chmod -R a+rX "$run/src" "$run/test"
+
+container() {
+    script=$1
+    shift
+    docker run --log-driver=none --pull=never --rm --platform "linux/$arch" \
+        --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 \
+        -w /src \
+        --mount "type=bind,src=$run/src,dst=/src,readonly" \
+        --mount "type=bind,src=$modules,dst=/modules,readonly" \
+        "$@" --entrypoint /usr/bin/env golang:1.27-alpine -i PATH=/usr/local/go/bin:/usr/bin:/bin \
+        HOME=/tmp/home GOCACHE=/tmp/go-build GOTMPDIR=/tmp/go-tmp GOMODCACHE=/modules \
+        GOFLAGS=-mod=readonly GOPROXY=off GOTOOLCHAIN=local CGO_ENABLED=0 GOMAXPROCS=1 GOMEMLIMIT=1500MiB \
+        LIVE_MODE=run LIVE_ATTEMPT_START="$start" LIVE_IDS="$ids" LIVE_ATTEMPT="$i" LIVE_FISH="${LIVE_FISH:-}" LIVE_ORIGINAL="${LIVE_ORIGINAL:-}" LIVE_PROBE="$probe" \
+        /bin/sh -ec "$script" sh "$LIVE_CONFIG" "$HOME" "${LIVE_JUDGE:-}"
+}
+
 probe="$run/host-only"
 printf 'private\n' >"$probe"
 : >"$run/failed"
-i=1
-while [ "$i" -le "$repeat" ]; do
+i=$start
+# 编译容器只向宿主输出程序，运行容器看不到题目源码和编译缓存。
+container '
+    mkdir "$HOME" "$GOCACHE" "$GOTMPDIR"
+    go test -p 1 -vet=off -c -o /tmp/live.test /cases/live_local_test.go /cases/cases_local_test.go
+    cat /tmp/live.test
+' --network none --volume /tmp --mount "type=bind,src=$run/test,dst=/cases,readonly" >"$run/live.test" 2>"$run/build.log" || {
+    status=$?
+    cat "$run/build.log" >&2
+    echo "$status" >"$run/$i.exit"
+    exit "$status"
+}
+chmod 555 "$run/live.test"
+while [ "$i" -lt "$((start+repeat))" ]; do
     log="$run/$i.log"
     # 同一个容器先验证，再读取管道。宿主机只保存脱敏后的输出。
     (
     result=0
     if [ -n "${LIVE_CASES:-}" ]; then perl "$LIVE_CASES/input.pl"; else cat "$LIVE_CONFIG"; fi |
-    docker run --log-driver=none --pull=never --rm -i --platform "linux/$arch" \
-        --read-only --cap-drop ALL --security-opt no-new-privileges --user 65534:65534 \
-        --tmpfs /tmp:rw,exec,mode=1777,size=3g -w /src/livecases \
-        --mount "type=bind,src=$run/src,dst=/src,readonly" \
-        --mount "type=bind,src=$modules,dst=/modules,readonly" \
-        --entrypoint /usr/bin/env golang:1.27-alpine -i PATH=/usr/local/go/bin:/usr/bin:/bin \
-        HOME=/tmp/home GOCACHE=/tmp/go-build GOTMPDIR=/tmp/go-tmp GOMODCACHE=/modules \
-        GOFLAGS=-mod=readonly GOPROXY=off GOTOOLCHAIN=local CGO_ENABLED=0 GOMAXPROCS=1 GOMEMLIMIT=1500MiB \
-        LIVE_MODE=run LIVE_IDS="$ids" LIVE_ATTEMPT="$i" LIVE_FISH="${LIVE_FISH:-}" LIVE_ORIGINAL="${LIVE_ORIGINAL:-}" LIVE_PROBE="$probe" /bin/sh -ec '
+    container '
+        test ! -e /cases && test ! -e /src/livecases || exit 71
         test -x /usr/local/go/bin/go && test -w /tmp || exit 70
         test ! -e "$3" && test ! -e "$2" && test ! -e "$LIVE_PROBE" && test ! -e "$1" && test ! -e /var/run/docker.sock || exit 71
         # macOS 的 Docker 文件共享会让 test -w 误报可写，以实际写入判断。
@@ -83,9 +114,8 @@ while [ "$i" -le "$repeat" ]; do
         mkdir "$HOME" "$GOCACHE" "$GOTMPDIR"
         go list -f "{{.Dir}}" github.com/AlonaBot/alonabot-agent </dev/null | grep -qx /src || exit 73
         echo isolation-verified
-        go test -p 1 -vet=off -c -o /tmp/live.test . </dev/null
-        exec /tmp/live.test -test.v -test.run "^TestLive$"
-    ' sh "$LIVE_CONFIG" "$HOME" "${LIVE_JUDGE:-}" || result=$?
+        exec /live.test -test.v -test.run "^TestLive$"
+    ' -i --tmpfs /tmp:rw,exec,mode=1777,size=3g --mount "type=bind,src=$run/live.test,dst=/live.test,readonly" || result=$?
     echo "$result" >"$run/$i.exit"
     ) 2>&1 | perl -MJSON::PP -e 'my @keys; for (grep {length} @ARGV) {open my $f,"<",$_ or die; my $k=eval {decode_json(do{local $/;<$f>})->{APIKey}}; die "invalid connection\n" unless defined $k && !ref($k) && length($k) && $k !~ /[\r\n]/; push @keys,$k } $|=1; while(<STDIN>){for my $k (@keys){s/\Q$k\E/[REDACTED]/g} print or die}' "$LIVE_CONFIG" "${LIVE_JUDGE:-}" >"$log"
     if [ -z "${LIVE_CASES:-}" ]; then cat "$log"; fi

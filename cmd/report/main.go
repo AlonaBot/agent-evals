@@ -89,7 +89,7 @@ func loadBatch(dir string, b *report.Import) error {
 	b.AgentModified = build.Agent.Changes != ""
 	b.CoreModified = build.Core.Changes != ""
 	b.EvalsModified = build.Simulation.Changes != ""
-	if manifest.Offline && b.Stage != "framework" || b.Stage == "platform" {
+	if manifest.Offline && b.Stage != "framework" || !manifest.Offline && b.Stage != "model" {
 		return fmt.Errorf("stage does not match simulated run")
 	}
 	if len(b.Results) > 0 || len(b.Plan) > 0 {
