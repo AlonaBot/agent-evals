@@ -40,6 +40,6 @@ go run ./runner plan -suite legacy-roleplay -case su-group -repeat 2 -agent ../a
 
 ## 维护与查阅
 
-- 从[格式与样例](docs/format.md)添加场景、题目和组合，按[判分说明](docs/grading.md)编写断言和评审量表。
+- 查阅[数据集字段与样例](docs/format.md)了解场景、题目和评测集的关联，按[判分说明](docs/grading.md)编写断言和评审量表。
 - [报告归档](docs/reports.md)说明如何复核公开字段和重建图表。[历史索引](reports/README.md)按实际目标版本组织。
 - 贡献前阅读[工作约定](AGENTS.md)。素材生成方式见[合成素材](fixtures/README.md)。
