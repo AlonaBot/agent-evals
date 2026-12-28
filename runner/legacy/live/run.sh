@@ -2,6 +2,13 @@
 set -eu
 umask 077
 src=$(cd "$(dirname "$0")" && pwd -P)
+if [ -n "${AGENT_DIR:-}" ]; then
+    cd "$AGENT_DIR"
+fi
+if ! grep -Eq '^module[[:space:]]+github.com/AlonaBot/alonabot-agent[[:space:]]*$' go.mod; then
+    echo 'set AGENT_DIR to the Agent worktree or run from its root' >&2
+    exit 2
+fi
 mkdir -p tmp/live
 run=$(mktemp -d "$PWD/tmp/live/run.XXXXXXXX")
 echo "$run"

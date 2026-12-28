@@ -73,28 +73,29 @@ func run(ctx context.Context, args []string) error {
 		return err
 	}
 	var plan []schema.Attempt
-	requests := 0
+	requests := new(int)
 	for _, a := range all {
 		q, s := c.Cases[a.CaseID], c.Scenarios[a.ScenarioID]
 		if *id != "" && a.CaseID != *id || *scenario != "" && a.ScenarioID != *scenario || *tag != "" && !slices.Contains(q.Tags, *tag) && !slices.Contains(s.Tags, *tag) || *variant != "" && a.Variant != *variant || *repeat != 0 && a.Repeat != *repeat {
 			continue
 		}
 		plan = append(plan, a)
-		requests += len(q.Input)
+		if q.Extension == "legacy-live" || q.Extension == "legacy-roleplay" {
+			if args[0] == "run" {
+				return fmt.Errorf("case %q requires the %s template, see docs/migration.md", q.ID, q.Extension)
+			}
+			requests = nil
+		} else if requests != nil {
+			*requests += len(q.Input)
+		}
 	}
 	if len(plan) == 0 {
 		return fmt.Errorf("empty selection")
 	}
-	switch *suite {
-	case "legacy-live":
-		return fmt.Errorf("for the offline functional plan, run from the evals root (docs/migration.md):\nenv AGENT_DIR=../agent sh .agents/skills/alonabot-agent-eval/run.sh live plan chat-reset 1")
-	case "legacy-roleplay":
-		return fmt.Errorf("for the offline roleplay plan, run from the evals root (docs/migration.md):\nenv AGENT_DIR=../agent sh .agents/skills/alonabot-agent-eval/run.sh roleplay plan su-group 1")
-	}
 	if args[0] == "plan" {
 		return json.NewEncoder(os.Stdout).Encode(struct {
 			Attempts []schema.Attempt `json:"attempts"`
-			Requests int              `json:"estimated_initial_requests"`
+			Requests *int             `json:"estimated_initial_requests,omitempty"`
 		}{plan, requests})
 	}
 	if agent.Path == "" || *out == "" || *config == "" {

@@ -1,8 +1,7 @@
 #!/bin/sh
-# 用统一入口离线核对功能和人格的选题、重复次数及请求估算。
+# 直接调用两个场景脚本，离线核对功能和人格的选题、重复次数及请求估算。
 set -eu
 root=$(cd "$(dirname "$0")/../.." && pwd -P)
-script=$root/.agents/skills/alonabot-agent-eval/run.sh
 agent=$(cd "${AGENT_DIR:?set AGENT_DIR to the Agent worktree}" && pwd -P)
 export AGENT_DIR=$agent GOPROXY=off
 if [ -n "${CORE_DIR:-}" ]; then
@@ -15,7 +14,7 @@ if [ -n "${CORE_DIR:-}" ]; then
 fi
 
 check_plan() {
-    output=$(sh "$script" "$1" plan "$2" 2) || { printf '%s\n' "$output" >&2; exit 1; }
+    output=$(sh "$root/runner/legacy/$1/run.sh" plan "$2" 2) || { printf '%s\n' "$output" >&2; exit 1; }
     printf '%s\n' "$output" | grep -F " plan $2 ~$3"
     printf '%s\n' "$output" | grep -F "scenarios=1 estimated_requests=$3"
     printf '%s\n' "$output" | grep -Fx "$4"

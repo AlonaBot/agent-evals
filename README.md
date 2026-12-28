@@ -2,7 +2,7 @@
 
 用指定的 Agent 源码和 Core 运行群聊任务，检查实际发送的消息、媒体、操作回执和群文件终态。固定套件 `delivery` 包含 9 题 15 轮。`delivery-variants` 覆盖换序、插话、引用、权限和附件，`delivery-dynamic` 单独记录群友互动。
 
-[统一评测技能](.agents/skills/alonabot-agent-eval/SKILL.md)涵盖固定回归、动态群友、判分归档以及原有功能和人格评测。
+[统一评测技能](.agents/skills/alonabot-agent-eval/SKILL.md)说明如何选择组合、执行、复核和归档。
 
 ## 先看计划
 
@@ -31,13 +31,12 @@ go run ./runner run -suite delivery -case delivery-only -repeat 1 -agent ../agen
 
 ## 功能与人格计划
 
-同一个[运行脚本](.agents/skills/alonabot-agent-eval/run.sh)按 `live` 或 `roleplay` 选择旧模板。显式指定被测 Agent 根目录，模式后的参数、估算与复跑方式见[迁移清单](docs/migration.md)。
+通用 `plan` 展开题目与场景组合。模板题按 `case.extension` 选择[功能场景](docs/live.md)或[人格场景](docs/roleplay.md)脚本，由脚本估算请求并执行。参数与复跑方式见[迁移清单](docs/migration.md)。
 
 ```fish
 set -lx AGENT_DIR (realpath ../agent)
-set eval_script .agents/skills/alonabot-agent-eval/run.sh
-sh $eval_script live plan chat-reset 1
-sh $eval_script roleplay plan su-group 1
+sh runner/legacy/live/run.sh plan chat-reset 1
+sh runner/legacy/roleplay/run.sh plan su-group 1
 ```
 
 ## 维护与查阅

@@ -17,7 +17,7 @@
 
 普通题提供非空 `input`，并至少提供一项 `expect.rules` 或 `rubric`。规则用 `type` 选择检查方式，`count` 默认一次，显式 `0` 表示禁止，`veto` 标记客观否决。`media.source` 指消息 ID，`segment` 是整条消息从 0 开始的下标。若先发文字再发图，图片下标为 `1`。`action.source` 和 `receipt.source` 填动作名。完整字段与反例见[规则表](grading.md)。量表每个维度有唯一 `name`、整数 `min` 及包含该档的 `examples`，不适用可填 `na:true`。
 
-`extension` 引用已注册的 `steer-v1`、`compression-v1` 或 `callback-v1`。`legacy-live` 与 `legacy-roleplay` 的输入和断言由[原脚本](migration.md)负责。
+`extension` 引用已注册的 `steer-v1`、`compression-v1` 或 `callback-v1`。当 `case.extension` 为 `legacy-live` 或 `legacy-roleplay` 时，按[模板映射](migration.md)选择负责输入、请求估算和断言的脚本。
 
 ## 固定组合
 

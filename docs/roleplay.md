@@ -1,15 +1,14 @@
 # 评测后台人格
 
-在评测仓根目录设置 `AGENT_DIR` 为被测 Agent 工作树的绝对路径。相对卡片路径和失败目录都以 Agent 工作树为基准。先看[固定台词、原创人格和检查单](../../../../runner/legacy/roleplay/cases.go.txt)，再用同一组参数执行 `plan` 和 `run`。一次运行测一个目标模型，首批对现用模型和对照模型分别运行，保持初判、卡片和台词版本一致。
+在评测仓根目录设置 `AGENT_DIR` 为被测 Agent 工作树的绝对路径。相对卡片路径和失败目录都以 Agent 工作树为基准。先看[固定台词、原创人格和检查单](../runner/legacy/roleplay/cases.go.txt)，再用同一组参数执行 `plan` 和 `run`。一次运行测一个目标模型，首批对现用模型和对照模型分别运行，保持初判、卡片和台词版本一致。
 
 ```fish
 set -lx AGENT_DIR (realpath ../agent)
-set eval_script .agents/skills/alonabot-agent-eval/run.sh
 set cards tmp/roleplay/cards
-sh $eval_script roleplay plan all 3 $cards/adapted.txt $cards/original.txt
+sh runner/legacy/roleplay/run.sh plan all 3 $cards/adapted.txt $cards/original.txt
 ```
 
-`roleplay` 后的参数依次为 `plan` 或 `run`、选择、重复次数、大肥鱼改写卡和原卡的 UTF-8 文本路径。默认 `all 3`，原卡每场只跑一次。缺卡时计划列出跳过项，三组默认办事对照仍可运行。只选阿洛娜用 `alona`，只比办事用 `alona-task,alona-task-default`，单独重跑原卡群聊用 `fish-group-original`。按计划中的完整 ID 选择，逗号间不加空格。
+[人格脚本](../runner/legacy/roleplay/run.sh)的参数依次为 `plan` 或 `run`、选择、重复次数、大肥鱼改写卡和原卡的 UTF-8 文本路径。默认 `all 3`，原卡每场只跑一次。缺卡时计划列出跳过项，三组默认办事对照仍可运行。只选阿洛娜用 `alona`，只比办事用 `alona-task,alona-task-default`，单独重跑原卡群聊用 `fish-group-original`。按计划中的完整 ID 选择，逗号间不加空格。
 
 ## 准备与授权
 
@@ -22,7 +21,7 @@ set -lx LIVE_CONFIG $HOME/.config/target.json
 set -lx LIVE_JUDGE $HOME/.config/judge.json
 set -lx ROLE_PROVIDER $target_vendor
 set -lx JUDGE_PROVIDER $judge_vendor
-sh $eval_script roleplay run all 3 $cards/adapted.txt $cards/original.txt
+sh runner/legacy/roleplay/run.sh run all 3 $cards/adapted.txt $cards/original.txt
 ```
 
 ## 逐项判定

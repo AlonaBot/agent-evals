@@ -84,4 +84,4 @@
 | `compression-v1` | `compress.target` 指向原文标记所在的历史消息，第一段文本是标记。核对成功摘要 `value` 和后续答复均保留标记。 |
 | `callback-v1` | 成功的 `issue` 和 `callback` 使用同一 `target`，每个令牌仅消费一次。未签发即消费或重复成功触发否决。 |
 
-旧题 `legacy-live` 和 `legacy-roleplay` 按[迁移清单](migration.md)通过统一脚本选择 `live` 或 `roleplay`，沿用原量表。离线验证运行 `go test -race ./runner/grading`，覆盖两题两场景、错误对象、错图、重复投递、评审异常和三类扩展。
+模板题按[迁移清单](migration.md)中的 `case.extension` 映射选择脚本，沿用[功能场景](live.md)或[人格场景](roleplay.md)的判据。离线验证运行 `go test -race ./runner/grading`，覆盖两题两场景、错误对象、错图、重复投递、评审异常和三类扩展。
