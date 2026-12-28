@@ -18,13 +18,14 @@ import (
 
 // Platform 的状态只属于一次尝试。平台动作和消息变更按完成顺序生效。
 type Platform struct {
-	mu       sync.Mutex
-	scenario schema.Scenario
-	assets   fs.FS
-	history  []schema.Message
-	files    []schema.File
-	media    map[string]map[int][]byte
-	sequence int
+	mu         sync.Mutex
+	scenario   schema.Scenario
+	messageRef func(string) string
+	assets     fs.FS
+	history    []schema.Message
+	files      []schema.File
+	media      map[string]map[int][]byte
+	sequence   int
 }
 
 // New 从仓库根目录读取 fixtures。每次重建独立的目录和可见历史。
@@ -33,12 +34,13 @@ func New(s schema.Scenario, assets fs.FS) (*Platform, error) {
 	if err != nil {
 		return nil, err
 	}
-	return NewWithFixtures(s, root)
+	// 独立模拟使用 plugintest 的 test 实例和十进制群号、消息 ID。
+	return NewWithFixtures(s, root, func(id string) string { return "test:group:" + s.Group + "/" + id })
 }
 
-// NewWithFixtures 接受执行容器已挂载的素材目录。
-func NewWithFixtures(s schema.Scenario, assets fs.FS) (*Platform, error) {
-	p := &Platform{scenario: s, assets: assets, files: slices.Clone(s.Files), media: map[string]map[int][]byte{}}
+// NewWithFixtures 接受挂载的素材目录和由宿主绑定到当前群的句柄生成函数。
+func NewWithFixtures(s schema.Scenario, assets fs.FS, messageRef func(string) string) (*Platform, error) {
+	p := &Platform{scenario: s, messageRef: messageRef, assets: assets, files: slices.Clone(s.Files), media: map[string]map[int][]byte{}}
 	for _, m := range s.History {
 		if err := p.Submit(m); err != nil {
 			return nil, err
@@ -234,6 +236,12 @@ func number(id string) any {
 	return id
 }
 
+// MessageHistory 声明群历史动作结果，顶层句柄和逐行句柄按页内顺序对应。
+type MessageHistory struct {
+	Messages            []map[string]any `json:"messages"`
+	AlonaBotMessageRefs []string         `json:"alonabot_message_refs"`
+}
+
 type request struct {
 	Group     json.Number `json:"group_id"`
 	Message   json.Number `json:"message_id"`
@@ -286,11 +294,19 @@ func (p *Platform) Action(name string, params json.RawMessage) (json.RawMessage,
 		if q.Count == 0 {
 			q.Count = 20
 		} // SnowLuma 默认页长。
-		rows := []map[string]any{}
+		page := MessageHistory{Messages: []map[string]any{}, AlonaBotMessageRefs: []string{}}
 		for _, m := range p.history[max(0, end-q.Count):end] {
-			rows = append(rows, p.wireMessage(m))
+			id, err := strconv.ParseInt(m.ID, 10, 64)
+			if err != nil || strconv.FormatInt(id, 10) != m.ID {
+				return nil, fmt.Errorf("invalid onebot message_id %q", m.ID)
+			}
+			ref := p.messageRef(m.ID)
+			row := p.wireMessage(m)
+			row["message_ref"] = ref
+			page.Messages = append(page.Messages, row)
+			page.AlonaBotMessageRefs = append(page.AlonaBotMessageRefs, ref)
 		}
-		return json.Marshal(map[string]any{"messages": rows})
+		return json.Marshal(page)
 	default:
 		return p.fileAction(name, q)
 	}

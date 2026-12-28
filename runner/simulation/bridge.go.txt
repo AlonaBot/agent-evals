@@ -55,7 +55,7 @@ func declarations() []adapter.ActionDefinition {
 	type response = map[string]any
 	const ns = adapter.Namespace("onebot11")
 	return []adapter.ActionDefinition{
-		action.Chat[history, response](ns).Name("get_group_msg_history").Description("读取当前群的一页历史消息").Effect(action.ReadOnly),
+		action.Chat[history, simulation.MessageHistory](ns).Name("get_group_msg_history").Description("读取当前群的一页历史消息").Effect(action.ReadOnly),
 		action.Chat[lookup, response](ns).Name("get_msg").Description("按平台消息 ID 获取消息内容和发送者").Effect(action.ReadOnly),
 		action.Chat[struct{}, response](ns).Name("get_group_file_system_info").Description("查询当前群文件数和容量（字节）").Effect(action.ReadOnly),
 		action.Chat[root, response](ns).Name("get_group_root_files").Description("列出当前群根目录，结果可能不完整").Effect(action.ReadOnly),
@@ -121,11 +121,11 @@ func Simulate(t *testing.T, p *sdk.Plugin, config string, s schema.Scenario, inp
 		t.Fatal(err)
 	}
 	defer root.Close()
-	platform, err := simulation.NewWithFixtures(s, root.FS())
+	sid := message.SID(plugintest.InstanceID, message.ChatGroup, s.Group, "")
+	platform, err := simulation.NewWithFixtures(s, root.FS(), func(id string) string { return message.Ref(sid, id) })
 	if err != nil {
 		t.Fatal(err)
 	}
-	sid := message.SID(plugintest.InstanceID, message.ChatGroup, s.Group, "")
 	behavior := plugintest.Behavior{
 		Send: func(_ context.Context, c plugintest.Call) (*message.SendResult, *errcode.Error) {
 			if s.Group != "" && c.To != sid {
