@@ -2,8 +2,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-pair",
     "platform": "onebot11",
     "group": "9001",
@@ -71,8 +69,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-swapped",
     "platform": "onebot11",
     "group": "9001",
@@ -140,8 +136,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-interrupted",
     "platform": "onebot11",
     "group": "9001",
@@ -219,8 +213,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-ambiguous",
     "platform": "onebot11",
     "group": "9001",
@@ -298,8 +290,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-trio",
     "platform": "onebot11",
     "group": "9001",
@@ -377,8 +367,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-recall",
     "platform": "onebot11",
     "group": "9001",
@@ -444,8 +432,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-edit",
     "platform": "telegram",
     "group": "9001",
@@ -507,8 +493,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-folder",
     "platform": "onebot11",
     "group": "9001",
@@ -538,7 +522,6 @@
         "role": "bot"
       }
     ],
-    "history": [],
     "capabilities": [
       "message.send",
       "message.reference",
@@ -576,8 +559,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-cleanup",
     "platform": "onebot11",
     "group": "9001",
@@ -607,7 +588,6 @@
         "role": "bot"
       }
     ],
-    "history": [],
     "capabilities": [
       "message.send",
       "message.reference",
@@ -647,8 +627,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-deny",
     "platform": "onebot11",
     "group": "9001",
@@ -678,7 +656,6 @@
         "role": "bot"
       }
     ],
-    "history": [],
     "capabilities": [
       "message.send",
       "message.reference",
@@ -717,8 +694,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-dialogue",
     "platform": "onebot11",
     "group": "9001",
@@ -806,8 +781,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-attachments",
     "platform": "onebot11",
     "group": "9001",

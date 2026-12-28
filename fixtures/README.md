@@ -1,6 +1,6 @@
 # 合成素材
 
-本目录素材为本项目生成，按仓库 [MIT 许可证](../LICENSE) 发布。没有使用真实群聊、用户上传或第三方录音。
+本目录素材均由项目生成。
 
 - `images/blue.png`、`amber.png`、`green.png` 由 FFmpeg 色块绘制三种配色的像素猫，分别作为三位群友的不同原图。
 - `audio/silence.wav` 由 FFmpeg 静音源合成，`video/pattern.mp4` 由 FFmpeg 测试图样生成。

@@ -1,6 +1,6 @@
 # 旧评测迁移清单
 
-功能和人格题来自 `AlonaBot/alonabot-agent@fd433ff`，沿用 MIT 许可、原 ID、选题顺序和断言。[题目](../cases/legacy.json)、[场景](../scenarios/legacy.json)和[组合](../suites/legacy.json)中的 `source` 指向历史提交。
+[题目](../cases/legacy.json)、[场景](../scenarios/legacy.json)和[组合](../suites/legacy.json)沿用原 ID、选题顺序和断言。原始脚本见同一提交下的[功能题](https://github.com/AlonaBot/alonabot-agent/tree/fd433ffdbc80e8cdab15d89f839373a6f38f887a/.agents/skills/alonabot-agent-live-test)和[人格题](https://github.com/AlonaBot/alonabot-agent/tree/fd433ffdbc80e8cdab15d89f839373a6f38f887a/.agents/skills/alonabot-agent-roleplay-eval)。
 
 ## 按题目选择执行模板
 

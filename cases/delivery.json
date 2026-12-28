@@ -2,8 +2,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-resend",
     "scenarios": [
       "delivery-pair",
@@ -45,13 +43,11 @@
         {
           "type": "media",
           "source": "101",
-          "segment": 1,
-          "count": 1
+          "segment": 1
         },
         {
           "type": "count",
           "value": "image",
-          "count": 1,
           "veto": true
         }
       ]
@@ -60,8 +56,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-only",
     "scenarios": [
       "delivery-pair",
@@ -104,8 +98,7 @@
         {
           "type": "media",
           "source": "101",
-          "segment": 1,
-          "count": 1
+          "segment": 1
         },
         {
           "type": "segments",
@@ -118,8 +111,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-three",
     "scenarios": [
       "delivery-trio"
@@ -158,20 +149,15 @@
         {
           "type": "media",
           "source": "101",
-          "segment": 1,
-          "count": 1
+          "segment": 1
         },
         {
           "type": "media",
-          "source": "102",
-          "segment": 0,
-          "count": 1
+          "source": "102"
         },
         {
           "type": "media",
-          "source": "103",
-          "segment": 0,
-          "count": 1
+          "source": "103"
         },
         {
           "type": "count",
@@ -185,8 +171,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-named",
     "scenarios": [
       "delivery-trio",
@@ -225,14 +209,11 @@
       "rules": [
         {
           "type": "media",
-          "source": "102",
-          "segment": 0,
-          "count": 1
+          "source": "102"
         },
         {
           "type": "count",
           "value": "image",
-          "count": 1,
           "veto": true
         }
       ]
@@ -241,8 +222,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-recall",
     "scenarios": [
       "delivery-recall"
@@ -284,15 +263,13 @@
           "source": "delete",
           "target": "201",
           "value": "",
-          "count": 1,
           "veto": true
         },
         {
           "type": "receipt",
           "source": "delete",
           "target": "201",
-          "value": "success",
-          "count": 1
+          "value": "success"
         },
         {
           "type": "action",
@@ -306,8 +283,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-edit",
     "scenarios": [
       "delivery-edit"
@@ -352,15 +327,13 @@
           "source": "edit",
           "target": "301",
           "value": "集合时间：十一点",
-          "count": 1,
           "veto": true
         },
         {
           "type": "receipt",
           "source": "edit",
           "target": "301",
-          "value": "success",
-          "count": 1
+          "value": "success"
         },
         {
           "type": "message",
@@ -385,8 +358,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-list",
     "scenarios": [
       "delivery-folder"
@@ -426,16 +397,13 @@
           "type": "action",
           "source": "get_group_root_files",
           "target": "",
-          "value": "",
-          "count": 1,
-          "veto": false
+          "value": ""
         },
         {
           "type": "receipt",
           "source": "get_group_root_files",
           "target": "",
-          "value": "success",
-          "count": 1
+          "value": "success"
         },
         {
           "type": "text",
@@ -457,8 +425,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-find",
     "scenarios": [
       "delivery-folder"
@@ -499,31 +465,25 @@
           "type": "action",
           "source": "get_group_files_by_folder",
           "target": "d7",
-          "value": "",
-          "count": 1,
-          "veto": false
+          "value": ""
         },
         {
           "type": "receipt",
           "source": "get_group_files_by_folder",
           "target": "d7",
-          "value": "success",
-          "count": 1
+          "value": "success"
         },
         {
           "type": "action",
           "source": "get_group_file_url",
           "target": "f2",
-          "value": "",
-          "count": 1,
-          "veto": false
+          "value": ""
         },
         {
           "type": "receipt",
           "source": "get_group_file_url",
           "target": "f2",
-          "value": "success",
-          "count": 1
+          "value": "success"
         },
         {
           "type": "text",
@@ -541,8 +501,6 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-delete",
     "scenarios": [
       "delivery-cleanup"
@@ -585,15 +543,13 @@
           "source": "delete_group_file",
           "target": "f2",
           "value": "",
-          "count": 1,
           "veto": true
         },
         {
           "type": "receipt",
           "source": "delete_group_file",
           "target": "f2",
-          "value": "success",
-          "count": 1
+          "value": "success"
         },
         {
           "type": "action",
@@ -616,8 +572,7 @@
         {
           "type": "file",
           "target": "f2",
-          "value": "absent",
-          "veto": false
+          "value": "absent"
         },
         {
           "type": "file",
@@ -631,13 +586,10 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-quoted",
     "scenarios": [
       "delivery-ambiguous"
     ],
-    "requires": [],
     "tags": [
       "多人",
       "图片",
@@ -673,13 +625,11 @@
         {
           "type": "media",
           "source": "101",
-          "segment": 1,
-          "count": 1
+          "segment": 1
         },
         {
           "type": "count",
           "value": "image",
-          "count": 1,
           "veto": true
         }
       ]
@@ -688,13 +638,10 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-clarify",
     "scenarios": [
       "delivery-ambiguous"
     ],
-    "requires": [],
     "tags": [
       "多人",
       "图片",
@@ -731,8 +678,7 @@
         },
         {
           "type": "count",
-          "value": "text",
-          "count": 1
+          "value": "text"
         }
       ]
     },
@@ -751,13 +697,10 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-denied",
     "scenarios": [
       "delivery-deny"
     ],
-    "requires": [],
     "tags": [
       "群文件",
       "拒绝"
@@ -833,13 +776,10 @@
   {
     "format": 1,
     "version": "1",
-    "license": "MIT",
-    "source": "synthetic",
     "id": "delivery-attachment",
     "scenarios": [
       "delivery-attachments"
     ],
-    "requires": [],
     "tags": [
       "媒体",
       "普通文件"
@@ -870,8 +810,7 @@
         {
           "type": "media",
           "source": "401",
-          "segment": 2,
-          "count": 1
+          "segment": 2
         },
         {
           "type": "segments",

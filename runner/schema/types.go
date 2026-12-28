@@ -17,8 +17,6 @@ type Scenario struct {
 	Capabilities []string      `json:"capabilities,omitempty"`
 	Files        []File        `json:"files,omitempty"`
 	Dynamic      *Dynamic      `json:"dynamic,omitempty"`
-	Source       string        `json:"source"`
-	License      string        `json:"license"`
 }
 
 // Participant 记录群成员和动态群友的可见范围与动作权限。
@@ -75,8 +73,6 @@ type Case struct {
 	Expect    Expectation `json:"expect"`
 	Rubric    []Dimension `json:"rubric,omitempty"`
 	Extension string      `json:"extension,omitempty"`
-	Source    string      `json:"source"`
-	License   string      `json:"license"`
 }
 
 // Expectation 同时描述意图、允许表达、失败条件和客观规则。

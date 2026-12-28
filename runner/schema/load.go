@@ -121,8 +121,8 @@ func fixture(root *os.Root, name string) error {
 }
 
 func validateScenario(s Scenario, root *os.Root) error {
-	if s.Platform == "" || len(s.Participants) == 0 || s.Source == "" || s.License == "" {
-		return fmt.Errorf("missing platform, participants, source or license")
+	if s.Platform == "" || len(s.Participants) == 0 {
+		return fmt.Errorf("missing platform or participants")
 	}
 	ids := map[string]bool{}
 	for _, p := range s.Participants {
@@ -215,8 +215,8 @@ func messages(s Scenario, history, input []Message, root *os.Root) (map[string][
 }
 
 func (c *Catalog) validateCase(q Case, root *os.Root) error {
-	if len(q.Scenarios) == 0 || q.Source == "" || q.License == "" || q.Expect.Intent == "" {
-		return fmt.Errorf("missing scenarios, source, license or expected intent")
+	if len(q.Scenarios) == 0 || q.Expect.Intent == "" {
+		return fmt.Errorf("missing scenarios or expected intent")
 	}
 	if q.Extension == "" && (len(q.Input) == 0 || len(q.Expect.Rules)+len(q.Rubric) == 0) {
 		return fmt.Errorf("ordinary case requires input and grading criteria")

@@ -43,4 +43,4 @@ sh runner/legacy/roleplay/run.sh plan su-group 1
 
 - 从[格式与样例](docs/format.md)添加场景、题目和组合，按[判分说明](docs/grading.md)编写断言和评审量表。
 - [报告归档](docs/reports.md)说明如何复核公开字段和重建图表。[历史索引](reports/README.md)按实际目标版本组织。
-- 贡献前阅读[工作约定](AGENTS.md)。代码采用 [MIT](LICENSE)，素材授权见各自的来源说明。
+- 贡献前阅读[工作约定](AGENTS.md)。素材生成方式见[合成素材](fixtures/README.md)。

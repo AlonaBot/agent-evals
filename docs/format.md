@@ -4,7 +4,7 @@
 
 ## 场景
 
-见[两个场景](examples/scenarios/files.json)。必填 `platform`、`participants`、`source`、`license`。可选 `group`、`tags`、`history`、`capabilities`、`files`、`dynamic`。省略群 ID 时按私聊执行。
+见[两个场景](examples/scenarios/files.json)。必填 `platform` 和 `participants`。可选 `group`、`tags`、`history`、`capabilities`、`files`、`dynamic`。省略群 ID 时按私聊执行。
 
 - 成员必填 `id`、`name`、`role`。动态群友另填 `goal`、`visible`（可见发送者 ID）和 `actions`（允许的段类型）。`dynamic.completion` 写完成条件，`max_turns` 或 `max_cost` 至少一项为正。按费用停止需要已结算用量，当前桥支持按轮数停止。
 - 消息必填 `id`、`sender` 和非空段数组 `message`。先读历史，再逐条输入。发送者必须已登记，消息 ID 在组合内唯一。`text` 段带 `text`，`mention` 的 `target` 指成员，`quote` 指之前的消息。引用未来消息会被拒绝。
@@ -13,9 +13,9 @@
 
 ## 题目与判分
 
-见[两道题](examples/cases/files.json)。必填 `source`、`license`、`scenarios` 和 `expect.intent`。可选 `tags`、`requires`、`expect.allowed`、`expect.failures`。每个适用场景都要满足题目声明的能力及引用。运行时另用目标能力清单做预检。
+见[两道题](examples/cases/files.json)。必填 `scenarios` 和 `expect.intent`。可选 `tags`、`requires`、`expect.allowed`、`expect.failures`。每个适用场景都要满足题目声明的能力及引用。运行时另用目标能力清单做预检。
 
-普通题提供非空 `input`，并至少提供一项 `expect.rules` 或 `rubric`。规则用 `type` 选择检查方式，`count` 默认一次，显式 `0` 表示禁止，`veto` 标记客观否决。`media.source` 指消息 ID，`segment` 是整条消息从 0 开始的下标。若先发文字再发图，图片下标为 `1`。`action.source` 和 `receipt.source` 填动作名。完整字段与反例见[规则表](grading.md)。量表每个维度有唯一 `name`、整数 `min` 及包含该档的 `examples`，不适用可填 `na:true`。
+普通题提供非空 `input`，并至少提供一项 `expect.rules` 或 `rubric`。规则用 `type` 选择检查方式，`count` 默认一次，显式 `0` 表示禁止，`veto` 标记客观否决。`media.source` 指消息 ID，`segment` 是整条消息从 0 开始的下标，默认取第一个段。若先发文字再发图，图片下标为 `1`。`action.source` 和 `receipt.source` 填动作名。完整字段与反例见[规则表](grading.md)。量表每个维度有唯一 `name`、整数 `min` 及包含该档的 `examples`，不适用可填 `na:true`。
 
 `extension` 引用已注册的 `steer-v1`、`compression-v1` 或 `callback-v1`。当 `case.extension` 为 `legacy-live` 或 `legacy-roleplay` 时，按[模板映射](migration.md)选择负责输入、请求估算和断言的脚本。
 
