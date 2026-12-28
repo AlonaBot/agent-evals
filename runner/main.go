@@ -85,8 +85,11 @@ func run(ctx context.Context, args []string) error {
 	if len(plan) == 0 {
 		return fmt.Errorf("empty selection")
 	}
-	if *suite == "legacy-live" || *suite == "legacy-roleplay" {
-		return fmt.Errorf("use the original %s skill for card selection, request estimates and isolated execution (docs/migration.md)", *suite)
+	switch *suite {
+	case "legacy-live":
+		return fmt.Errorf("for the offline functional plan, run from the evals root (docs/migration.md):\nenv AGENT_DIR=../agent sh .agents/skills/alonabot-agent-eval/run.sh live plan chat-reset 1")
+	case "legacy-roleplay":
+		return fmt.Errorf("for the offline roleplay plan, run from the evals root (docs/migration.md):\nenv AGENT_DIR=../agent sh .agents/skills/alonabot-agent-eval/run.sh roleplay plan su-group 1")
 	}
 	if args[0] == "plan" {
 		return json.NewEncoder(os.Stdout).Encode(struct {

@@ -11,7 +11,7 @@ go run ./runner plan -suite delivery-variants -tag 图片
 go run ./runner plan -suite delivery-dynamic
 ```
 
-`-root` 可替换题库和素材目录。过滤项取交集，标签匹配题目或场景。`-repeat 1` 选择第一次尝试，省略则保留全部重复。`estimated_initial_requests` 按选中题目的输入条数相加。工具后续轮、动态群友、评审和重试会增加请求，未触发回复也可能减少请求。原功能与人格套件按[旧入口](migration.md)估算和执行。
+`-root` 可替换题库和素材目录。过滤项取交集，标签匹配题目或场景。`-repeat 1` 选择第一次尝试，省略则保留全部重复。`estimated_initial_requests` 按选中题目的输入条数相加。工具后续轮、动态群友、评审和重试会增加请求，未触发回复也可能减少请求。原功能与人格套件使用[统一技能](../.agents/skills/alonabot-agent-eval/SKILL.md)中的 [run.sh](../.agents/skills/alonabot-agent-eval/run.sh)。显式设置 `AGENT_DIR` 后用 `live plan` 或 `roleplay plan` 估算。原参数、卡片与失败目录见[迁移清单](migration.md)。以下 `-agent`、`-config` 和回放说明适用于 Go 执行器。
 
 在仓库外建私有目录，将下列示例中的 `$d` 设为该目录，`$d/check.json` 为仅所有者可读写的配置。先跑锁定依赖，再跑本地 Core。
 

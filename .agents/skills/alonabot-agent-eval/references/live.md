@@ -1,23 +1,18 @@
----
-name: alonabot-agent-live-test
-description: 用真实模型检查 AlonaBot Agent 聊天、调度、压缩、记忆写入与指令遵循，比较模型或只重跑失败场景时使用。需要运行者授权模型和费用。
----
-
 # 用真实模型检查功能与记忆
 
 在评测仓根目录设置 `AGENT_DIR` 为被测 Agent 工作树的绝对路径。相对参数、失败目录和运行记录都以 Agent 工作树为基准。先用 `plan` 列出选择的场景、单次请求估算和重复后的总量。只测最小链路选 `chat-reset`，整类用 `chat,memory`，全部用 `all`。按原样使用下表 ID，逗号之间不加空格。逐项核对计划与选择，发现遗漏先修正。只在本地按授权执行，CI 使用离线验证。
 
 ```fish
 set -lx AGENT_DIR (realpath ../agent)
-set live .agents/skills/alonabot-agent-live-test/run.sh
-sh $live plan chat,schedule,context,instruction 3
+set eval_script .agents/skills/alonabot-agent-eval/run.sh
+sh $eval_script live plan chat,schedule,context,instruction 3
 ```
 
-Agent #128 暂停注册 Memory。`plan` 保留旧题和原估算；当前版本停用五道记忆题，适用版本和前置条件见[迁移清单](../../../docs/migration.md)。
+Agent #128 暂停注册 Memory。`plan` 保留旧题和原估算；当前版本停用五道记忆题，适用版本和前置条件见[迁移清单](../../../../docs/migration.md)。
 
 ## 启动方式
 
-[运行脚本](run.sh) 将[启动模板](../../../runner/legacy/live/live.go.txt)和[场景表](../../../runner/legacy/live/cases.go.txt)复制到独立的 `tmp/live/run.*/test/*_local_test.go`，离线 vet 后运行计划。估算按正常问答、预期工具续轮和压缩次数相加，服务重试和额外工具轮可能增加费用。确认本轮模型、次数和费用后，使用相同选择执行。每次重复启动新容器，每个子测试用 `newLab` 创建独立的真实 Core、Agent 与模拟聊天端。#493 可复用启动模板及下节记录，只替换 `scenario` 和 `cases`，保留 `id`、`estimate`、`gate`、`options`、`run` 契约。
+[运行脚本](../run.sh) 将[启动模板](../../../../runner/legacy/live/live.go.txt)和[场景表](../../../../runner/legacy/live/cases.go.txt)复制到独立的 `tmp/live/run.*/test/*_local_test.go`，离线 vet 后运行计划。估算按正常问答、预期工具续轮和压缩次数相加，服务重试和额外工具轮可能增加费用。确认本轮模型、次数和费用后，使用相同选择执行。每次重复启动新容器，每个子测试用 `newLab` 创建独立的真实 Core、Agent 与模拟聊天端。#493 可复用启动模板及下节记录，只替换 `scenario` 和 `cases`，保留 `id`、`estimate`、`gate`、`options`、`run` 契约。
 
 1. 在宿主准备 Git、tar、Go、Perl JSON::PP、Docker 和本机架构的 `golang:1.27-alpine` 镜像。脚本固定使用 `--pull=never`。先确认 `go env GOMODCACHE` 已缓存所需模块，Docker 可读取该目录。选用支持 Chat Completions、流式和工具调用的模型。模板测试窗口为 16000，最大输出 2048。
 2. 由运行者在主目录工作树外准备权限 0600 的独立 JSON，只含 `BaseURL`（HTTPS API 根路径，含所需 `/v1`）、`Model`、`APIKey` 三个字符串。只向脚本提供文件绝对路径。禁止打印配置、打开 shell 跟踪、将密钥写进环境或参数。每轮只使用一条连接。
@@ -27,8 +22,8 @@ Agent #128 暂停注册 Memory。`plan` 保留旧题和原估算；当前版本�
 
 ```fish
 set -lx LIVE_CONFIG $HOME/.config/live-model.json
-sh $live run chat-reset 1
-sh $live run chat,schedule,context,instruction 3
+sh $eval_script live run chat-reset 1
+sh $eval_script live run chat,schedule,context,instruction 3
 ```
 
 ## 运行记录格式
@@ -70,8 +65,8 @@ sh $live run chat,schedule,context,instruction 3
 
 ```fish
 set prior tmp/live/run.XXXXXXXX
-sh $live plan $prior 3
-sh $live run $prior 3
+sh $eval_script live plan $prior 3
+sh $eval_script live run $prior 3
 ```
 
 配置或断言错误先修正并重测，证据不足标待核。复核确认违反场景规则后再归为产品问题，标明偶发或稳定复现。比较两个模型时固定场景、输入、版本与重复次数，分别报告首轮通过率、重跑结果和费用。#495 具体规则变更时同步更新固定输入与作用域断言。

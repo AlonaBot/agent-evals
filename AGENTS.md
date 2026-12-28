@@ -1,5 +1,7 @@
 # 评测仓库工作约定
 
+评测流程统一维护在 [alonabot-agent-eval](.agents/skills/alonabot-agent-eval/SKILL.md)。功能与人格的详细指南放在同目录 `references/`，共用 `run.sh live|roleplay`，显式提供 `AGENT_DIR`。旧题 JSON 的 `source` 保留历史提交路径。
+
 ## 编题
 
 - 先读[格式](docs/format.md)和[判分](docs/grading.md)。场景写已发生的历史、成员、权限和初始文件，题目写后续输入与预期，套件显式列出组合。固定回归与动态探索分开统计。
@@ -11,5 +13,5 @@
 
 1. 按[执行指南](docs/execution.md)核对 Agent、Core、SDK、模拟声明、目标能力、模型与人格。先执行 `plan`，确认组合、重复序号、请求估算与费用授权。真实调用前明确预算，计入群友和 Judge。任何版本不符都停止验收。
 2. 每轮使用独立平台状态。保留首次批次、错误、耗时、用量和停止原因。按原组合复测并另存批次，记录前后批次关系和变化条件。对比时分别列出缺失能力、执行错误和主观分歧。
-3. 运行 `go vet ./...`、`go test ./...`、`go run ./runner plan -suite delivery` 和 `go run ./cmd/report -check`。跨仓入口改动另按[迁移清单](docs/migration.md)对照两个旧入口。桥接修改用锁定版和目标版离线复测。
+3. 运行 `go vet ./...`、`go test ./...`、`go run ./runner plan -suite delivery` 和 `go run ./cmd/report -check`。修改技能或旧模板时，按[迁移清单](docs/migration.md)运行 `sh runner/legacy/check.sh`，核对功能和人格两类离线计划。桥接修改用锁定版和目标版离线复测。
 4. 只归档[审核过的公开摘要](docs/reports.md)。提交前核对 `git diff --cached` 并运行 `sh .github/check-private.sh`。已启用 pre-commit 的环境会自动调用该检查。禁止强制添加 `.probe`、本机配置、运行批次、原始请求或响应。

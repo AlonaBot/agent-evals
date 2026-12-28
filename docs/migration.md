@@ -1,24 +1,32 @@
 # 旧评测迁移清单
 
-来源为 `AlonaBot/alonabot-agent@fd433ff` 的两套 MIT 许可 Skill。保留原 ID、选题顺序与断言。题目见 [legacy.json](../cases/legacy.json)，对应[场景](../scenarios/legacy.json)与[组合](../suites/legacy.json)。`legacy-live` 和 `legacy-roleplay` 是旧脚本扩展，按题号分别调用[功能入口](../.agents/skills/alonabot-agent-live-test/run.sh)和[人格入口](../.agents/skills/alonabot-agent-roleplay-eval/run.sh)。多轮输入、时序、动态值和判分在[功能模板](../runner/legacy/live/cases.go.txt)与[人格模板](../runner/legacy/roleplay/cases.go.txt)中维护。`mixed` 涉及私聊与群聊，作用域题还会新建 g2。
+功能和人格题来自 `AlonaBot/alonabot-agent@fd433ff`，沿用 MIT 许可、原 ID、选题顺序和断言。[题目](../cases/legacy.json)、[场景](../scenarios/legacy.json)和[组合](../suites/legacy.json)中的 `source` 指向历史提交。当前使用[统一技能](../.agents/skills/alonabot-agent-eval/SKILL.md)和[运行脚本](../.agents/skills/alonabot-agent-eval/run.sh)。
+
+| 旧套件 | 模式与参数 | 指南与实现 |
+| --- | --- | --- |
+| `legacy-live` | `live <plan\|run> 选择 [次数]`，默认 1 次 | [功能指南](../.agents/skills/alonabot-agent-eval/references/live.md)、[功能模板](../runner/legacy/live/cases.go.txt) |
+| `legacy-roleplay` | `roleplay <plan\|run> [选择] [次数] [改写卡] [原卡]`，默认 `all 3` | [人格指南](../.agents/skills/alonabot-agent-eval/references/roleplay.md)、[人格模板](../runner/legacy/roleplay/cases.go.txt) |
+
+多轮输入、时序、动态值和判分由 `runner/legacy` 中的模板维护。`mixed` 涉及私聊与群聊，作用域题还会新建 g2。
 
 ## 本地对照
 
-在评测仓根目录执行。`AGENT_DIR` 也可指向保留旧版 Agent 的工作树。Agent 侧入口读取 `AGENT_EVALS_DIR`，未配置时使用共用入口固定的提交。计划只用本地 Go 模块缓存。`run` 前按[功能指南](../.agents/skills/alonabot-agent-live-test/SKILL.md)和[人格指南](../.agents/skills/alonabot-agent-roleplay-eval/SKILL.md)核对隔离、模型与费用。
+在评测仓根目录显式设置 `AGENT_DIR`，可指向历史工作树。离线计划使用本地 Go 工具链、模块缓存与 Perl JSON::PP，目标仓库无需安装评测技能。`check.sh` 通过同一脚本分别检查 `chat-reset` 和 `su-group` 各两次的计划，预期功能请求 6 次，人格目标请求 12 次、初判 2 次。检查只计算估算。
 
 ```fish
 set -lx AGENT_DIR (realpath ../agent)
 env CORE_DIR=(realpath ../AlonaBot) sh runner/legacy/check.sh
 ```
 
-`CORE_DIR` 只供 `check.sh` 生成临时 Go 工作区。单独执行以下计划时，若 Agent 使用尚未发布的 Core SDK，先在同一 fish 会话中设置 `GOWORK` 指向包含两个模块的 `go.work`。容器执行仍按导出源码中的模块版本编译。
+省略 `CORE_DIR` 使用 Agent 的模块环境。设置时 `check.sh` 创建临时 Go 工作区。单独执行以下计划时，若需要本地 Core，先设置 `GOWORK` 指向包含两个模块的 `go.work`。容器执行仍按导出源码中的模块版本编译。
 
 ```fish
-sh .agents/skills/alonabot-agent-live-test/run.sh plan chat-reset 1
-sh .agents/skills/alonabot-agent-roleplay-eval/run.sh plan su-group 1
+set eval_script .agents/skills/alonabot-agent-eval/run.sh
+sh $eval_script live plan chat-reset 1
+sh $eval_script roleplay plan su-group 1
 ```
 
-选择可用题号、分类、`all` 或含 `failed` 的目录，目录相对 Agent 根解析。首行目录内 `N.log` 对应第 N 次，按 `TestLive/题号` 定位，复跑沿用原卡、次数与版本。人格原卡只执行一次，缺卡时跳过对应题。请求列为单次目标模型估算，人格题每次另加一次初判。完整功能计划 20 题共 69 次。人格两卡齐备、重复三次时为 412 轮、469 次目标请求和 39 次初判。
+按对应指南核对隔离、模型和费用，授权后将 `plan` 改为 `run`。选择可用题号、分类、`all` 或含 `failed` 的目录，目录相对 Agent 根解析。首行目录内 `N.log` 对应第 N 次，按 `TestLive/题号` 定位，复跑沿用原卡、次数与版本。人格原卡只执行一次，缺卡时跳过对应题。请求列为单次目标模型估算，人格题每次另加一次初判。完整功能计划 20 题共 69 次。人格两卡齐备、重复三次时为 412 轮、469 次目标请求和 39 次初判。
 
 ## 记忆题适用性
 

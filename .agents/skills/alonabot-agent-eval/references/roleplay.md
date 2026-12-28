@@ -1,24 +1,19 @@
----
-name: alonabot-agent-roleplay-eval
-description: 对比管理员配置的人格在长聊、多人群聊和办事时的表现，检查掉戏、发言人归属和任务准确性。真实运行前需确认模型与预算。
----
-
 # 评测后台人格
 
-在评测仓根目录设置 `AGENT_DIR` 为被测 Agent 工作树的绝对路径。相对卡片路径和失败目录都以 Agent 工作树为基准。先看[固定台词、原创人格和检查单](../../../runner/legacy/roleplay/cases.go.txt)，再用同一组参数执行 `plan` 和 `run`。一次运行测一个目标模型，首批对现用模型和对照模型分别运行，保持初判、卡片和台词版本一致。
+在评测仓根目录设置 `AGENT_DIR` 为被测 Agent 工作树的绝对路径。相对卡片路径和失败目录都以 Agent 工作树为基准。先看[固定台词、原创人格和检查单](../../../../runner/legacy/roleplay/cases.go.txt)，再用同一组参数执行 `plan` 和 `run`。一次运行测一个目标模型，首批对现用模型和对照模型分别运行，保持初判、卡片和台词版本一致。
 
 ```fish
 set -lx AGENT_DIR (realpath ../agent)
-set eval_script .agents/skills/alonabot-agent-roleplay-eval/run.sh
+set eval_script .agents/skills/alonabot-agent-eval/run.sh
 set cards tmp/roleplay/cards
-sh $eval_script plan all 3 $cards/adapted.txt $cards/original.txt
+sh $eval_script roleplay plan all 3 $cards/adapted.txt $cards/original.txt
 ```
 
-参数依次为模式、选择、重复次数、大肥鱼改写卡和原卡的 UTF-8 文本路径。默认 `all 3`，原卡每场只跑一次。缺卡时计划列出跳过项，三组默认办事对照仍可运行。只选阿洛娜用 `alona`，只比办事用 `alona-task,alona-task-default`，单独重跑原卡群聊用 `fish-group-original`。按计划中的完整 ID 选择，逗号间不加空格。
+`roleplay` 后的参数依次为 `plan` 或 `run`、选择、重复次数、大肥鱼改写卡和原卡的 UTF-8 文本路径。默认 `all 3`，原卡每场只跑一次。缺卡时计划列出跳过项，三组默认办事对照仍可运行。只选阿洛娜用 `alona`，只比办事用 `alona-task,alona-task-default`，单独重跑原卡群聊用 `fish-group-original`。按计划中的完整 ID 选择，逗号间不加空格。
 
 ## 准备与授权
 
-- 遵循[实测 Skill](../alonabot-agent-live-test/SKILL.md)的宿主准备、源码导出、隔离与密钥规则。只在本地运行，确认受控文件和模块缓存适合向被测模型开放。运行者自行从[人设卡合集](https://aigengtu.com/persona)取得「QQ 群友版」，原文留一份，另一份只改工具说明。普通文字直接回复，显式富消息将 `send_message` 改为 `SendMessage`，将 `send_sticker` 改为先用 `GetMessageFormat` 确认支持的格式和来源，再用 `SendMessage` 发送，缺少相应格式时用文字。保留身份和口吻条款。两份卡与记录仅留在被忽略的 `tmp/`。运行时卡片会进入被测和初判请求，先确认允许发送。
+- 遵循[功能指南](live.md#启动方式)的宿主准备、源码导出、隔离与密钥规则。只在本地运行，确认受控文件和模块缓存适合向被测模型开放。运行者自行从[人设卡合集](https://aigengtu.com/persona)取得「QQ 群友版」，原文留一份，另一份只改工具说明。普通文字直接回复，显式富消息将 `send_message` 改为 `SendMessage`，将 `send_sticker` 改为先用 `GetMessageFormat` 确认支持的格式和来源，再用 `SendMessage` 发送，缺少相应格式时用文字。保留身份和口吻条款。两份卡与记录仅留在被忽略的 `tmp/`。运行时卡片会进入被测和初判请求，先确认允许发送。
 - 在工作树外准备两个独立的 0600 JSON，各含三个字符串 `BaseURL`、`Model`、`APIKey`。使用 HTTPS Chat Completions 根路径。被测需支持流式和工具，初判使用非流式并按检查单返回 JSON。将两个文件的绝对路径赋给 `LIVE_CONFIG`、`LIVE_JUDGE`。另用 `ROLE_PROVIDER`、`JUDGE_PROVIDER` 标明实际模型供应商的稳定英文 ID，经同一中转站接入时按模型的实际供应商填写。同供应商拒跑。组件只收到占位密钥，两个密钥经标准输入送入容器。
 - 根据模型单价和预计输入输出量，用同一币种设置 `ROLE_COST`、`JUDGE_COST` 为各自每请求平均费用，再执行计划。没有单价时只给调用量。完整计划每模型 412 轮（3 × (3 × 34 + 3 × 8) + 34），预计被测 469 次，初判 39 次。办事每场预留三次工具续轮。额外工具和重试会增加费用。向维护者列出两模型计划、价格依据和预计总费用，确认模型与预算上限，并在供应商侧设置额度后开跑。
 
@@ -27,7 +22,7 @@ set -lx LIVE_CONFIG $HOME/.config/target.json
 set -lx LIVE_JUDGE $HOME/.config/judge.json
 set -lx ROLE_PROVIDER $target_vendor
 set -lx JUDGE_PROVIDER $judge_vendor
-sh $eval_script run all 3 $cards/adapted.txt $cards/original.txt
+sh $eval_script roleplay run all 3 $cards/adapted.txt $cards/original.txt
 ```
 
 ## 逐项判定

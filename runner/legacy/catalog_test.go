@@ -6,7 +6,7 @@ import (
 	"github.com/AlonaBot/agent-evals/runner/schema"
 )
 
-// TestLegacySuites 核对旧入口的单次功能计划与双卡三次人格计划。
+// TestLegacySuites 核对统一入口的单次功能计划与双卡三次人格计划。
 func TestLegacySuites(t *testing.T) {
 	catalog, err := schema.Load("../..")
 	if err != nil {
